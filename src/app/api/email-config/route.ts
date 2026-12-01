@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getMailConfig, makeTransport, fromHeader } from "@/lib/mailer";
+import { getMailConfig, sendMail, fromHeader, mailErrorCode } from "@/lib/mailer";
 
 // nodemailer nécessite le runtime Node.js (pas Edge).
 export const runtime = "nodejs";
@@ -38,7 +38,7 @@ export async function POST() {
   if (!cfg) return NextResponse.json({ error: "not_configured" }, { status: 503 });
 
   try {
-    await makeTransport(cfg).sendMail({
+    await sendMail(cfg, {
       from: fromHeader(cfg),
       to: cfg.user,
       subject: "Test — Maakoulat",
@@ -47,8 +47,6 @@ export async function POST() {
     return NextResponse.json({ ok: true, to: cfg.user });
   } catch (e) {
     console.error("email-config test error:", e);
-    // EAUTH = adresse ou mot de passe d'application refusé par Google.
-    const code = (e as { code?: string }).code;
-    return NextResponse.json({ error: code === "EAUTH" ? "auth_failed" : "send_failed" }, { status: 502 });
+    return NextResponse.json({ error: mailErrorCode(e) }, { status: 502 });
   }
 }

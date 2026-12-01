@@ -104,6 +104,10 @@ export const DICT: Dict = {
   test_email_btn: { fr: "Envoyer un email de test", ar: "إرسال بريد تجريبي" },
   test_email_sending: { fr: "Envoi du test...", ar: "جاري إرسال التجربة..." },
   test_email_ok: { fr: "Email de test envoyé à", ar: "تم إرسال البريد التجريبي إلى" },
+  test_email_smtp_blocked: {
+    fr: "Impossible de joindre le serveur Gmail (smtp.gmail.com, ports 465/587). Votre hébergeur bloque probablement l'envoi SMTP sortant : demandez son déblocage ou autorisez ces ports dans le pare-feu.",
+    ar: "تعذّر الاتصال بخادم Gmail (smtp.gmail.com، المنفذان 465/587). على الأرجح يحظر المستضيف إرسال SMTP الصادر: اطلب رفع الحظر أو افتح هذه المنافذ في الجدار الناري.",
+  },
   test_email_auth_failed: {
     fr: "Google a refusé la connexion : vérifiez l'adresse Gmail et le mot de passe d'application.",
     ar: "رفض Google الاتصال: تحقق من عنوان Gmail وكلمة مرور التطبيق.",

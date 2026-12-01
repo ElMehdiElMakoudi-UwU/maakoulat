@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getMailConfig, makeTransport, fromHeader } from "@/lib/mailer";
+import { getMailConfig, sendMail, fromHeader, mailErrorCode } from "@/lib/mailer";
 
 // nodemailer nécessite le runtime Node.js (pas Edge).
 export const runtime = "nodejs";
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
 
   // 4) Envoi via SMTP Gmail (mot de passe d'application).
   try {
-    await makeTransport(cfg).sendMail({
+    await sendMail(cfg, {
       from: fromHeader(cfg),
       to,
       subject: subject || "Bon de commande",
@@ -63,6 +63,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("send-bc error:", e);
-    return NextResponse.json({ error: "send_failed" }, { status: 502 });
+    return NextResponse.json({ error: mailErrorCode(e) }, { status: 502 });
   }
 }

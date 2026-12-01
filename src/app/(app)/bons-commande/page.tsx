@@ -324,7 +324,12 @@ export default function BonsCommandePage() {
         setTimeout(() => setEmailSent(false), 3000);
       } else {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
-        alert(err.error === "not_configured" ? t("email_not_configured") : t("email_error"));
+        alert(
+          err.error === "not_configured" ? t("email_not_configured")
+          : err.error === "auth_failed" ? t("test_email_auth_failed")
+          : err.error === "smtp_blocked" ? t("test_email_smtp_blocked")
+          : t("email_error")
+        );
       }
     } catch {
       alert(t("email_error"));

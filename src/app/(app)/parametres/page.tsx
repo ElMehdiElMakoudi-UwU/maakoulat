@@ -151,6 +151,7 @@ export default function ParametresPage() {
       if (res.ok) setTestMsg({ ok: true, text: `${t("test_email_ok")} ${body.to}` });
       else if (body.error === "not_configured") setTestMsg({ ok: false, text: t("email_not_configured") });
       else if (body.error === "auth_failed") setTestMsg({ ok: false, text: t("test_email_auth_failed") });
+      else if (body.error === "smtp_blocked") setTestMsg({ ok: false, text: t("test_email_smtp_blocked") });
       else setTestMsg({ ok: false, text: t("email_error") });
     } catch {
       setTestMsg({ ok: false, text: t("email_error") });
