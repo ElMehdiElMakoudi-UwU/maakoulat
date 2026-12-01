@@ -18,6 +18,9 @@ export function downloadFile(filename: string, blob: Blob) {
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  // Révoquer trop tôt annule le téléchargement sur certains navigateurs.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

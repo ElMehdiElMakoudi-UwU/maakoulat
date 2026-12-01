@@ -135,6 +135,10 @@ export const DICT: Dict = {
   backup_exporting: { fr: "Export en cours...", ar: "جاري التصدير..." },
   backup_done: { fr: "Sauvegarde téléchargée ✓", ar: "تم تحميل النسخة الاحتياطية ✓" },
   backup_error: { fr: "Erreur lors de l'export. Réessayez.", ar: "خطأ أثناء التصدير. حاول مجددًا." },
+  backup_skipped: {
+    fr: "Tables ignorées (absentes ou inaccessibles) :",
+    ar: "جداول لم يتم تصديرها (غير موجودة أو غير متاحة):",
+  },
   backup_tables_hint: {
     fr: "Chaque table de la base de données est exportée dans un fichier CSV séparé, à l'intérieur du zip.",
     ar: "يتم تصدير كل جدول من قاعدة البيانات في ملف CSV منفصل داخل الأرشيف.",

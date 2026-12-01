@@ -5,6 +5,7 @@ import JSZip from "jszip";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { rowsToCsv, downloadFile } from "@/lib/csv";
+import { fetchAll } from "@/lib/demandData";
 import { COMPANY } from "@/lib/company";
 import {
   COMPANY_FIELDS,
@@ -36,6 +37,17 @@ const BACKUP_TABLES = [
   "bank_transactions",
   "app_settings",
   "tva_declarations",
+  "purchase_invoices",
+  "supplier_cheques",
+  "bank_loans",
+  "commission_rates",
+  "seller_bonus_tiers",
+  "sales_history",
+  "demand_seasons",
+  "demand_season_periods",
+  "demand_coefficients",
+  "vehicles",
+  "vehicle_logs",
 ] as const;
 
 type Row = { key: string; value: string | null };
@@ -165,25 +177,50 @@ export default function ParametresPage() {
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [doneAt, setDoneAt] = useState<number | null>(null);
+  const [skipped, setSkipped] = useState<string[]>([]);
 
   async function exportBackup() {
     setExporting(true);
     setError("");
+    setSkipped([]);
     setDoneAt(null);
     try {
       const zip = new JSZip();
+      const failed: { table: string; reason: string }[] = [];
+      let exported = 0;
       for (const table of BACKUP_TABLES) {
         setProgress(table);
-        const { data, error: qErr } = await supabase.from(table).select("*");
-        if (qErr) throw new Error(`${table}: ${qErr.message}`);
-        zip.file(`${table}.csv`, rowsToCsv((data as Record<string, unknown>[]) ?? []));
+        try {
+          // Pagination : Supabase plafonne chaque réponse (1000 lignes par défaut).
+          const rows = await fetchAll<Record<string, unknown>>((from, to) =>
+            supabase.from(table).select("*").range(from, to)
+          );
+          zip.file(`${table}.csv`, rowsToCsv(rows));
+          exported++;
+        } catch (e) {
+          // Une table absente (migration non exécutée) ou inaccessible ne doit pas
+          // bloquer toute la sauvegarde : on la note et on continue.
+          const reason = (e as { message?: string })?.message ?? String(e);
+          console.error(`[backup] ${table}:`, e);
+          failed.push({ table, reason });
+        }
+      }
+      if (exported === 0) throw new Error(failed.map((f) => `${f.table}: ${f.reason}`).join("\n"));
+      if (failed.length) {
+        zip.file(
+          "_tables_non_exportees.txt",
+          failed.map((f) => `${f.table}: ${f.reason}`).join("\r\n")
+        );
       }
       const blob = await zip.generateAsync({ type: "blob" });
       const date = new Date().toISOString().slice(0, 10);
       downloadFile(`maakoulat-sauvegarde-${date}.zip`, blob);
+      setSkipped(failed.map((f) => f.table));
       setDoneAt(Date.now());
-    } catch {
-      setError(t("backup_error"));
+    } catch (e) {
+      console.error("[backup]", e);
+      const detail = (e as { message?: string })?.message;
+      setError(detail ? `${t("backup_error")} (${detail})` : t("backup_error"));
     } finally {
       setExporting(false);
       setProgress("");
@@ -409,6 +446,11 @@ export default function ParametresPage() {
 
             {doneAt && (
               <p className="mt-3 rounded-lg bg-primary/10 px-3 py-2 text-sm text-primary">{t("backup_done")}</p>
+            )}
+            {doneAt && skipped.length > 0 && (
+              <p className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+                {t("backup_skipped")} <span dir="ltr">{skipped.join(", ")}</span>
+              </p>
             )}
             {error && <p className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
             <p className="mt-3 text-xs text-muted" dir={lang === "ar" ? "rtl" : "ltr"}>
