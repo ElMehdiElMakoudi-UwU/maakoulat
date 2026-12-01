@@ -28,6 +28,7 @@ export default function DashboardPage() {
   const [sellers, setSellers] = useState<Seller[]>([]);
   const [products, setProducts] = useState<Record<string, Product>>({});
   const [sales, setSales] = useState<SaleRow[]>([]);
+  const [prevSales, setPrevSales] = useState<SaleRow[]>([]);
   const [payments, setPayments] = useState<number>(0);
   const [charges, setCharges] = useState<number>(0);
   const [rates, setRates] = useState<CommissionRate[]>([]);
@@ -64,8 +65,9 @@ export default function DashboardPage() {
   useEffect(() => {
     setLoading(true);
     const { start, end } = monthRange(month);
+    const prevStart = monthRange(prevMonth(month)).start;
     (async () => {
-      const [sellersRes, prodRes, salesRes, payRes, chargeRes, setRes, rateRes, tierRes] = await Promise.all([
+      const [sellersRes, prodRes, salesRes, payRes, chargeRes, setRes, rateRes, tierRes, prevSalesRes] = await Promise.all([
         supabase.from("sellers").select("*").order("sort_order"),
         supabase.from("products").select("id,name,category,vat_rate"),
         supabase
@@ -78,7 +80,14 @@ export default function DashboardPage() {
         supabase.from("monthly_settings").select("*").eq("month", month).maybeSingle(),
         supabase.from("commission_rates").select("category,rate"),
         supabase.from("seller_bonus_tiers").select("*").eq("month", month),
+        // Ventes du mois précédent : marge de repli pour le seuil de rentabilité
+        supabase
+          .from("sales")
+          .select("product_id,seller_id,quantity,purchase_price,sale_price,sale_date")
+          .gte("sale_date", prevStart)
+          .lt("sale_date", start),
       ]);
+      setPrevSales((prevSalesRes.data as SaleRow[]) ?? []);
       setTiers((tierRes.data as BonusTier[]) ?? []);
       setRates((rateRes.data as CommissionRate[]) ?? []);
       const settings = setRes.data as { ca_target: number; profit_target: number } | null;
@@ -131,9 +140,24 @@ export default function DashboardPage() {
   // Seuil de rentabilité : coûts fixes (charges + primes) ÷ taux de marge sur
   // coûts variables ((bénéfice brut − commissions) / CA). Exprimé en CA TTC,
   // comme le CA affiché ; au seuil, le résultat net vaut 0.
+  // Sans ventes ce mois-ci, on reprend le taux de marge du mois précédent,
+  // appliqué aux coûts fixes du mois affiché.
+  const prevRate = useMemo(() => {
+    let ca = 0;
+    let profit = 0;
+    for (const s of prevSales) {
+      ca += s.quantity * ttc(s.sale_price, products[s.product_id]?.vat_rate ?? 0);
+      profit += s.quantity * (s.sale_price - s.purchase_price);
+    }
+    if (ca <= 0) return null;
+    const comm = totalCommission(prevSales, sellers, (id) => products[id]?.category, rateMap(rates));
+    return (profit - comm) / ca;
+  }, [prevSales, sellers, products, rates]);
+
   const breakeven = useMemo(() => {
     const fixed = charges + bonuses;
-    const rate = totals.ca > 0 ? (totals.profit - commissions) / totals.ca : 0;
+    const rateFromPrev = totals.ca <= 0 && prevRate !== null;
+    const rate = totals.ca > 0 ? (totals.profit - commissions) / totals.ca : prevRate ?? 0;
     const ca = rate > 0 ? fixed / rate : null;
     const [y, m] = month.split("-").map(Number);
     const daysInMonth = new Date(y, m, 0).getDate();
@@ -163,10 +187,10 @@ export default function DashboardPage() {
       dailyNeeded = left > 0 ? (ca - totals.ca) / left : null;
     }
     return {
-      fixed, rate, ca, reachedOn, projectedDay, dailyNeeded, daysInMonth,
+      fixed, rate, rateFromPrev, ca, reachedOn, projectedDay, dailyNeeded, daysInMonth,
       isCurrent: month === cur, isPast: month < cur,
     };
-  }, [charges, bonuses, commissions, totals, sales, products, month]);
+  }, [charges, bonuses, commissions, totals, sales, products, month, prevRate]);
 
   async function saveTargets() {
     const ca = parseFloat(caTargetInput) || 0;
@@ -379,7 +403,7 @@ function BreakevenCard({
   t,
 }: {
   be: {
-    fixed: number; rate: number; ca: number | null; reachedOn: string | null;
+    fixed: number; rate: number; rateFromPrev: boolean; ca: number | null; reachedOn: string | null;
     projectedDay: number | null; dailyNeeded: number | null; daysInMonth: number;
     isCurrent: boolean; isPast: boolean;
   };
@@ -436,6 +460,11 @@ function BreakevenCard({
         <div>
           <div className="text-xs text-muted">{t("breakeven_rate")}</div>
           <div className="text-lg font-bold">{fmtPct(be.rate, lang)}</div>
+          {be.rateFromPrev && (
+            <div className="text-xs text-muted">
+              {t("breakeven_prev_rate")} ({monthLabel(prevMonth(month), lang)})
+            </div>
+          )}
         </div>
         <div>
           <div className="text-xs text-muted">{reached ? t("breakeven_safety") : t("breakeven_remaining")}</div>
@@ -534,4 +563,10 @@ function Line({
       <span className={`font-semibold ${positive ? "text-success" : ""}`}>{value}</span>
     </div>
   );
+}
+
+/** Mois précédent au format YYYY-MM */
+function prevMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }

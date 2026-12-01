@@ -952,6 +952,7 @@ export const DICT: Dict = {
   breakeven_out_of_reach: { fr: "Au rythme actuel, point mort non atteint d'ici la fin du mois", ar: "بالوتيرة الحالية، لن يتم بلوغ نقطة التعادل قبل نهاية الشهر" },
   breakeven_daily_needed: { fr: "CA/jour nécessaire (jours restants)", ar: "المداخيل اليومية اللازمة (الأيام المتبقية)" },
   breakeven_no_margin: { fr: "Pas encore de ventes : seuil non calculable", ar: "لا مبيعات بعد: لا يمكن حساب العتبة" },
+  breakeven_prev_rate: { fr: "Marge du mois précédent", ar: "هامش الشهر السابق" },
   breakeven_formula: {
     fr: "Seuil = coûts fixes (charges + primes) ÷ taux de marge (bénéfice brut − commissions) / CA",
     ar: "العتبة = التكاليف الثابتة (المصاريف + المكافآت) ÷ نسبة الهامش (الربح الإجمالي − العمولات) / المداخيل",
