@@ -1546,7 +1546,7 @@ export const DICT: Dict = {
   dc_credited_vs_invoiced: { fr: "Total facturé TTC", ar: "مجموع الفوترة" },
   dc_credited: { fr: "Encaissé (relevé) :", ar: "المحصل (الكشف):" },
   dc_export: { fr: "Exporter Excel", ar: "تصدير Excel" },
-  dc_migration_missing: { fr: "Exécutez d'abord supabase/migration_compta.sql dans Supabase > SQL Editor.", ar: "نفّذوا أولاً supabase/migration_compta.sql في Supabase > SQL Editor." },
+  dc_migration_missing: { fr: "Exécutez d'abord supabase/migration_compta.sql puis supabase/migration_dossier_sales.sql dans Supabase > SQL Editor.", ar: "نفّذوا أولاً supabase/migration_compta.sql ثم supabase/migration_dossier_sales.sql في Supabase > SQL Editor." },
   dc_no_statement: { fr: "Aucun relevé bancaire importé pour ce mois. Importez-le depuis la page", ar: "لا يوجد كشف بنكي لهذا الشهر. استوردوه من صفحة" },
   dc_import_cheques: { fr: "Importer les chèques du relevé", ar: "استيراد شيكات الكشف" },
   dc_import_credits: { fr: "Importer les versements / virements", ar: "استيراد الإيداعات / التحويلات" },

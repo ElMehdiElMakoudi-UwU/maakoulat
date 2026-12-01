@@ -19,6 +19,7 @@ import { downloadFile } from "@/lib/csv";
 import { VAT_RATES } from "@/lib/tva";
 import type { PoolLine } from "@/lib/ventilation";
 import InvoiceDoc from "@/components/InvoiceDoc";
+import { maxInvoiceNumber } from "@/lib/invoiceNumbers";
 import {
   balanceRates, chequeNumberFromLabel, fillInvoice, isSupplierDebit, linesTTC, normCheque,
   previousMonth, round2, saleModeFromLabel, splitTTC,
@@ -46,7 +47,6 @@ type DossierInvoice = SalesInvoice & {
   vat_rate: number | null;
   payment_mode: string | null;
   bank_transaction_id: string | null;
-  source: string | null;
 };
 
 interface SaleRow {
@@ -108,7 +108,7 @@ export default function DossierComptablePage() {
       supabase.from("supplier_cheques").select("*"),
       supabase.from("bank_transactions").select("*").gte("op_date", start).lt("op_date", end).order("op_date"),
       supabase.from("purchase_invoices").select("*").eq("month", month).order("inv_date").order("sort_order"),
-      supabase.from("sales_invoices").select("*").eq("month", month).order("inv_date").order("created_at"),
+      supabase.from("dossier_sales_invoices").select("*").eq("month", month).order("inv_date").order("created_at"),
       supabase.from("app_settings").select("value").eq("key", "invoice_start_number").maybeSingle(),
     ]);
     let saleRows: SaleRow[] = [];
@@ -126,7 +126,7 @@ export default function DossierComptablePage() {
       console.error(e);
     }
 
-    setMigrationMissing(!!pRes.error);
+    setMigrationMissing(!!pRes.error || !!invRes.error);
     setSuppliers((supRes.data as Supplier[]) ?? []);
     setClients((cliRes.data as Client[]) ?? []);
     setCheques((chqRes.data as SupplierCheque[]) ?? []);
@@ -135,22 +135,23 @@ export default function DossierComptablePage() {
     setSales(saleRows);
     setStartNumber((setRes.data as { value: string } | null)?.value ?? "120");
 
-    const allInv = (invRes.data as DossierInvoice[]) ?? [];
-    const dossier = allInv.filter((x) => x.source === "dossier");
-    const others = allInv.filter((x) => x.source !== "dossier" && x.status === "final");
+    // registre du dossier : tables dédiées ; factures finalisées de la page
+    // « Factures » (sales_invoices) : lues seulement pour décompter le pool
+    const dossier = (invRes.data as DossierInvoice[]) ?? [];
     setInvoices(dossier);
-    const ids = allInv.map((x) => x.id);
-    if (ids.length) {
-      const { data } = await supabase.from("sales_invoice_items").select("*").in("invoice_id", ids).order("sort_order");
-      const its = (data as SalesInvoiceItem[]) ?? [];
-      const dIds = new Set(dossier.map((x) => x.id));
-      const oIds = new Set(others.map((x) => x.id));
-      setItems(its.filter((i) => dIds.has(i.invoice_id)));
-      setFinalOtherItems(its.filter((i) => oIds.has(i.invoice_id)));
-    } else {
-      setItems([]);
-      setFinalOtherItems([]);
-    }
+    const [dItems, oItems] = await Promise.all([
+      dossier.length
+        ? supabase.from("dossier_sales_invoice_items").select("*").in("invoice_id", dossier.map((x) => x.id)).order("sort_order")
+        : Promise.resolve({ data: [] }),
+      supabase.from("sales_invoices").select("id").eq("month", month).eq("status", "final").then(async ({ data }) => {
+        const oIds = ((data as { id: string }[]) ?? []).map((x) => x.id);
+        return oIds.length
+          ? supabase.from("sales_invoice_items").select("*").in("invoice_id", oIds)
+          : { data: [] };
+      }),
+    ]);
+    setItems((dItems.data as SalesInvoiceItem[]) ?? []);
+    setFinalOtherItems((oItems.data as SalesInvoiceItem[]) ?? []);
     setLoading(false);
   }, [supabase, month]);
 
@@ -329,7 +330,6 @@ export default function DossierComptablePage() {
       vat_rate: 20,
       payment_mode: saleModeFromLabel(d.label),
       bank_transaction_id: d.id,
-      source: "dossier",
       status: "draft",
     };
   }
@@ -337,19 +337,19 @@ export default function DossierComptablePage() {
     const rows = creditsLeft.map(saleFromTx);
     if (!rows.length) return showFlash(t("dc_nothing_to_import"));
     setBusy(true);
-    const { error } = await supabase.from("sales_invoices").insert(rows);
+    const { error } = await supabase.from("dossier_sales_invoices").insert(rows);
     setBusy(false);
     if (error) return showFlash(error.message);
     showFlash(`${rows.length} ${t("dc_rows_imported")}`);
     load();
   }
   async function addSaleFromTx(d: BankTransaction) {
-    await supabase.from("sales_invoices").insert(saleFromTx(d));
+    await supabase.from("dossier_sales_invoices").insert(saleFromTx(d));
     load();
   }
   async function addSaleManual() {
-    await supabase.from("sales_invoices").insert({
-      month, inv_date: `${month}-01`, target_ttc: 0, discount_rate: 0, vat_rate: 20, payment_mode: "espece", source: "dossier", status: "draft",
+    await supabase.from("dossier_sales_invoices").insert({
+      month, inv_date: `${month}-01`, target_ttc: 0, discount_rate: 0, vat_rate: 20, payment_mode: "espece", status: "draft",
     });
     load();
   }
@@ -367,16 +367,16 @@ export default function DossierComptablePage() {
     if (lock) setLocked((s) => new Set(s).add(x.id));
     setInvoices((old) => old.map((i) => (i.id === x.id ? { ...i, ...patch } : i)));
     if (invalidates && (itemsByInv.get(x.id)?.length ?? 0) > 0) {
-      await supabase.from("sales_invoice_items").delete().eq("invoice_id", x.id);
+      await supabase.from("dossier_sales_invoice_items").delete().eq("invoice_id", x.id);
       setItems((old) => old.filter((i) => i.invoice_id !== x.id));
     }
-    const { error } = await supabase.from("sales_invoices").update(patch).eq("id", x.id);
+    const { error } = await supabase.from("dossier_sales_invoices").update(patch).eq("id", x.id);
     if (error) showFlash(error.message);
   }
   async function deleteSale(x: DossierInvoice) {
     if (x.status === "final" && !confirm(t("dc_confirm_delete_final"))) return;
     if (x.status !== "final" && !confirm(t("dc_confirm_delete_row"))) return;
-    await supabase.from("sales_invoices").delete().eq("id", x.id);
+    await supabase.from("dossier_sales_invoices").delete().eq("id", x.id);
     load();
   }
 
@@ -413,7 +413,7 @@ export default function DossierComptablePage() {
         const inv = invoices.find((x) => x.id === it.invoice_id);
         if (inv?.status === "final" && it.product_id) avail.set(it.product_id, (avail.get(it.product_id) ?? 0) - Number(it.quantity));
       }
-      await supabase.from("sales_invoice_items").delete().in("invoice_id", drafts.map((x) => x.id));
+      await supabase.from("dossier_sales_invoice_items").delete().in("invoice_id", drafts.map((x) => x.id));
       const order = [...drafts].sort((a, b) => Number(b.target_ttc) - Number(a.target_ttc));
       const rows: Omit<SalesInvoiceItem, "id">[] = [];
       let short = 0;
@@ -423,7 +423,7 @@ export default function DossierComptablePage() {
         lines.forEach((l, i) => rows.push({ invoice_id: x.id, sort_order: i, ...l }));
       }
       if (rows.length) {
-        const { error } = await supabase.from("sales_invoice_items").insert(rows);
+        const { error } = await supabase.from("dossier_sales_invoice_items").insert(rows);
         if (error) throw error;
       }
       showFlash(short ? `${t("dc_generated")} — ${short} ${t("dc_short_invoices")}` : t("dc_generated"));
@@ -440,12 +440,9 @@ export default function DossierComptablePage() {
     const drafts = invoices.filter((x) => x.status === "draft");
     if (!drafts.length || !confirm(t("inv_confirm_finalize"))) return;
     setBusy(true);
-    const { data: maxRow } = await supabase
-      .from("sales_invoices").select("inv_number").not("inv_number", "is", null)
-      .order("inv_number", { ascending: false }).limit(1).maybeSingle();
-    let n = Math.max(parseInt(startNumber, 10) || 1, ((maxRow as { inv_number: number } | null)?.inv_number ?? 0) + 1);
+    let n = Math.max(parseInt(startNumber, 10) || 1, (await maxInvoiceNumber(supabase)) + 1);
     for (const d of drafts) {
-      await supabase.from("sales_invoices").update({ inv_number: n, status: "final" }).eq("id", d.id);
+      await supabase.from("dossier_sales_invoices").update({ inv_number: n, status: "final" }).eq("id", d.id);
       n++;
     }
     await supabase.from("app_settings").upsert({ key: "invoice_start_number", value: String(n) }, { onConflict: "key" });
@@ -468,12 +465,12 @@ export default function DossierComptablePage() {
   };
   async function saveLines() {
     if (!editId) return;
-    await supabase.from("sales_invoice_items").delete().eq("invoice_id", editId);
+    await supabase.from("dossier_sales_invoice_items").delete().eq("invoice_id", editId);
     const rows = draftItems.filter((l) => Number(l.quantity) > 0).map((l, i) => ({
       invoice_id: editId, product_id: l.product_id, designation: l.designation, unit: l.unit,
       quantity: Number(l.quantity), unit_price: Number(l.unit_price), vat_rate: Number(l.vat_rate), sort_order: i,
     }));
-    if (rows.length) await supabase.from("sales_invoice_items").insert(rows);
+    if (rows.length) await supabase.from("dossier_sales_invoice_items").insert(rows);
     setEditId(null);
     showFlash(t("saved"));
     load();

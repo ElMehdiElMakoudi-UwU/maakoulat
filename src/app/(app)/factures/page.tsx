@@ -8,6 +8,7 @@ import { useCompany } from "@/lib/settings";
 import { generateInvoices, invoiceTotals, type PoolLine } from "@/lib/ventilation";
 import type { Client, SalesInvoice, SalesInvoiceItem } from "@/lib/types";
 import InvoiceDoc from "@/components/InvoiceDoc";
+import { maxInvoiceNumber } from "@/lib/invoiceNumbers";
 
 interface SaleRow {
   product_id: string;
@@ -227,14 +228,7 @@ export default function FacturesPage() {
   async function finalizeAll() {
     const drafts = invoices.filter((x) => x.status === "draft").sort((a, b) => (a.created_at! < b.created_at! ? -1 : 1));
     if (!drafts.length || !confirm(t("inv_confirm_finalize"))) return;
-    const { data: maxRow } = await supabase
-      .from("sales_invoices")
-      .select("inv_number")
-      .not("inv_number", "is", null)
-      .order("inv_number", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const maxExisting = (maxRow as { inv_number: number } | null)?.inv_number ?? 0;
+    const maxExisting = await maxInvoiceNumber(supabase);
     let n = Math.max(parseInt(startNumber, 10) || 1, maxExisting + 1);
     for (const d of drafts) {
       await supabase.from("sales_invoices").update({ inv_number: n, status: "final" }).eq("id", d.id);

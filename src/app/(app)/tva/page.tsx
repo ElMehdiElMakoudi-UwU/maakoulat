@@ -46,13 +46,14 @@ export default function TvaPage() {
   const load = useCallback(async () => {
     setLoading(true);
     const { start, end } = periodRange(period);
-    const [prodRows, saleRows, invRes, supRes, txRes, declRes] = await Promise.all([
+    const [prodRows, saleRows, invRes, dosRes, supRes, txRes, declRes] = await Promise.all([
       fetchAll<{ id: string; vat_rate: number }>((a, b) =>
         supabase.from("products").select("id,vat_rate").order("id").range(a, b)),
       fetchAll<SaleRow>((a, b) =>
         supabase.from("sales").select("product_id,quantity,sale_price")
           .gte("sale_date", start).lt("sale_date", end).order("id").range(a, b)),
       supabase.from("sales_invoices").select("id").eq("status", "final").in("month", months),
+      supabase.from("dossier_sales_invoices").select("id").eq("status", "final").in("month", months),
       supabase.from("suppliers").select("*").order("sort_order"),
       supabase.from("bank_transactions").select("*").eq("direction", "debit")
         .gte("op_date", start).lt("op_date", end).order("op_date"),
@@ -66,11 +67,18 @@ export default function TvaPage() {
     setSuppliers(sups);
     setDebits((txRes.data as BankTransaction[]) ?? []);
 
+    // TVA facturée : factures finalisées de la page « Factures » + registre du dossier comptable
     const invIds = ((invRes.data as { id: string }[]) ?? []).map((r) => r.id);
-    if (invIds.length) {
-      const { data } = await supabase.from("sales_invoice_items").select("quantity,unit_price,vat_rate").in("invoice_id", invIds);
-      setInvItems((data as InvItem[]) ?? []);
-    } else setInvItems([]);
+    const dosIds = ((dosRes.data as { id: string }[]) ?? []).map((r) => r.id);
+    const [invIt, dosIt] = await Promise.all([
+      invIds.length
+        ? supabase.from("sales_invoice_items").select("quantity,unit_price,vat_rate").in("invoice_id", invIds)
+        : Promise.resolve({ data: [] }),
+      dosIds.length
+        ? supabase.from("dossier_sales_invoice_items").select("quantity,unit_price,vat_rate").in("invoice_id", dosIds)
+        : Promise.resolve({ data: [] }),
+    ]);
+    setInvItems([...((invIt.data as InvItem[]) ?? []), ...((dosIt.data as InvItem[]) ?? [])]);
 
     const decls = (declRes.data as Declaration[]) ?? [];
     const cur = decls.find((d) => d.period === period) ?? null;

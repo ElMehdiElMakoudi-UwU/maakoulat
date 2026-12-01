@@ -38,6 +38,8 @@ const BACKUP_TABLES = [
   "app_settings",
   "tva_declarations",
   "purchase_invoices",
+  "dossier_sales_invoices",
+  "dossier_sales_invoice_items",
   "supplier_cheques",
   "bank_loans",
   "commission_rates",
