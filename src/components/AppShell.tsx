@@ -51,6 +51,7 @@ const NAV_GROUPS: NavGroup[] = [
     icon: "📑",
     items: [
       { href: "/bons-commande", key: "nav_orders", icon: "📝" },
+      { href: "/demandes-devis", key: "nav_quotes", icon: "📨" },
     ],
   },
   {
