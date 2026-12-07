@@ -25,6 +25,9 @@ export default function ProduitsPage() {
   const [importing, setImporting] = useState(false);
   const [importMsg, setImportMsg] = useState("");
   const [showCatalogue, setShowCatalogue] = useState(false);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const [photoFor, setPhotoFor] = useState<Product | null>(null);
+  const [photoBusy, setPhotoBusy] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -109,9 +112,53 @@ export default function ProduitsPage() {
     reload();
   }
 
+  // Chemin dans le bucket, déduit de l'URL publique (…/product-images/<chemin>)
+  const photoPath = (url: string | null) => url?.split("/product-images/")[1] ?? null;
+
+  async function onPhotoFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    const p = photoFor;
+    if (!file || !p) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      alert(t("photo_invalid"));
+      return;
+    }
+    setPhotoBusy(p.id);
+    const path = `${p.id}/${Date.now()}.${file.type.split("/")[1]}`;
+    const { error } = await supabase.storage.from("product-images").upload(path, file, { contentType: file.type });
+    if (error) {
+      setPhotoBusy(null);
+      alert(error.message);
+      return;
+    }
+    const url = supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+    const { error: dbErr } = await supabase.from("products").update({ image_url: url }).eq("id", p.id);
+    if (dbErr) {
+      await supabase.storage.from("product-images").remove([path]);
+      alert(dbErr.message);
+    } else {
+      const old = photoPath(p.image_url);
+      if (old) await supabase.storage.from("product-images").remove([old]);
+      setProducts((list) => list.map((x) => (x.id === p.id ? { ...x, image_url: url } : x)));
+    }
+    setPhotoBusy(null);
+  }
+
+  async function removePhoto(p: Product) {
+    if (!confirm(t("photo_remove") + " ?")) return;
+    const { error } = await supabase.from("products").update({ image_url: null }).eq("id", p.id);
+    if (error) return alert(error.message);
+    const old = photoPath(p.image_url);
+    if (old) await supabase.storage.from("product-images").remove([old]);
+    setProducts((list) => list.map((x) => (x.id === p.id ? { ...x, image_url: null } : x)));
+  }
+
   async function remove(p: Product) {
     if (!confirm(t("confirm_delete"))) return;
     await supabase.from("products").delete().eq("id", p.id);
+    const old = photoPath(p.image_url);
+    if (old) await supabase.storage.from("product-images").remove([old]);
     setProducts((old) => old.filter((x) => x.id !== p.id));
   }
 
@@ -198,6 +245,7 @@ export default function ProduitsPage() {
             className="hidden"
             onChange={onImportFile}
           />
+          <input ref={photoRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onPhotoFile} />
           <button
             onClick={() => setShowCatalogue(true)}
             className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold hover:opacity-90"
@@ -358,9 +406,10 @@ export default function ProduitsPage() {
         {loading ? (
           <p className="p-8 text-center text-muted">{t("loading")}</p>
         ) : (
-          <table className="w-full min-w-[960px] text-sm">
+          <table className="w-full min-w-[1020px] text-sm">
             <thead>
               <tr className="border-b border-border text-muted">
+                <th className="px-3 py-2 text-start font-medium">{t("photo")}</th>
                 <th className="px-3 py-2 text-start font-medium">{t("product")}</th>
                 <th className="px-3 py-2 text-start font-medium">{t("designation_fr")}</th>
                 <th className="px-3 py-2 text-start font-medium">{t("category")}</th>
@@ -378,6 +427,26 @@ export default function ProduitsPage() {
                 const margin = p.sale_price ? (p.sale_price - p.purchase_price) / p.sale_price : 0;
                 return (
                   <tr key={p.id}>
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => { setPhotoFor(p); photoRef.current?.click(); }}
+                          disabled={photoBusy === p.id}
+                          title={p.image_url ? t("photo_change") : t("photo_add")}
+                          aria-label={p.image_url ? t("photo_change") : t("photo_add")}
+                          className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-surface text-lg text-muted hover:border-primary"
+                        >
+                          {photoBusy === p.id ? "…" : p.image_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={p.image_url} alt="" className="h-full w-full object-cover" />
+                          ) : "📷"}
+                        </button>
+                        {p.image_url && (
+                          <button onClick={() => removePhoto(p)} title={t("photo_remove")} aria-label={t("photo_remove")}
+                            className="text-xs text-danger hover:underline">✕</button>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-3 py-2">
                       <input defaultValue={p.name} onBlur={(e) => updateField(p, "name", e.target.value)}
                         className="w-full min-w-[160px] rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none" />
@@ -423,7 +492,7 @@ export default function ProduitsPage() {
                 );
               })}
               {filtered.length === 0 && (
-                <tr><td colSpan={10} className="p-6 text-center text-muted">{t("no_data")}</td></tr>
+                <tr><td colSpan={11} className="p-6 text-center text-muted">{t("no_data")}</td></tr>
               )}
             </tbody>
           </table>

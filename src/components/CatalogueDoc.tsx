@@ -148,7 +148,14 @@ export default function CatalogueDoc({
               <div className="ct-grid">
                 {chunk.map((p) => (
                   <div key={p.id} className="ct-card">
-                    <div className="ct-pic" dangerouslySetInnerHTML={{ __html: artFor(p) }} />
+                    {p.image_url ? (
+                      <div className="ct-pic ct-photo">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.image_url} alt={p.name_fr ?? p.name} />
+                      </div>
+                    ) : (
+                      <div className="ct-pic" dangerouslySetInnerHTML={{ __html: artFor(p) }} />
+                    )}
                     <div className="ct-ar" dir="auto">{p.name}</div>
                     {p.name_fr && <div className="ct-fr" dir="auto">{p.name_fr}</div>}
                     <div className="ct-row">
@@ -242,6 +249,8 @@ const CSS = `
 .ct-small + .ct-grid .ct-card { height:57mm; }
 .ct-small + .ct-grid .ct-pic { height:29mm; }
 .ct-small + .ct-grid .ct-pic svg { height:26mm; }
+.ct-photo { background:#fff; padding:2mm; }
+.ct-photo img { width:100%; height:100%; object-fit:contain; }
 .ct-ar { font-size:10.5pt; font-weight:700; padding:2mm 3.5mm 0; line-height:1.35; text-align:start; }
 .ct-fr { font-size:8.5pt; color:#6b625a; padding:0 3.5mm; line-height:1.3; }
 .ct-row { margin-top:auto; display:flex; justify-content:space-between; align-items:center; padding:2.2mm 3.5mm; border-top:.3mm dashed #EFE8DE; }

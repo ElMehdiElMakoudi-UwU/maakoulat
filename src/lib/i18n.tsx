@@ -213,6 +213,11 @@ export const DICT: Dict = {
   cat_pdf: { fr: "Catalogue PDF", ar: "كتالوج PDF" },
   cat_no_price: { fr: "Sans prix", ar: "بدون ثمن" },
   cat_other: { fr: "Autres", ar: "أخرى" },
+  photo: { fr: "Photo", ar: "الصورة" },
+  photo_add: { fr: "Ajouter une photo", ar: "إضافة صورة" },
+  photo_change: { fr: "Changer la photo", ar: "تغيير الصورة" },
+  photo_remove: { fr: "Supprimer la photo", ar: "حذف الصورة" },
+  photo_invalid: { fr: "Photo JPG, PNG ou WebP de 5 Mo maximum.", ar: "صورة JPG أو PNG أو WebP بحجم 5 ميغا كحد أقصى." },
   import_preview: { fr: "Aperçu de l'import", ar: "معاينة الاستيراد" },
   import_hint: {
     fr: "Colonnes du fichier : name, name_fr, category, unit, purchase_price, sale_price, traiteur_price, vat_rate, supplier. Seule « name » est obligatoire ; l'ordre est libre. traiteur_price est optionnel (vide = même prix que sale_price). Le fournisseur est rattaché s'il existe déjà (même nom). Les produits déjà présents (même nom) sont ignorés.",

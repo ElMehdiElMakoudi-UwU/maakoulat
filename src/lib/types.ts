@@ -21,6 +21,7 @@ export interface Product {
   traiteur_price: number | null;
   vat_rate: number;
   active: boolean;
+  image_url: string | null;
   sort_order: number;
 }
 
