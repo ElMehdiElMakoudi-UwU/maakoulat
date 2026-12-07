@@ -1,10 +1,18 @@
 -- =====================================================================
 -- Maakoulat — Migration "Demandes de devis" (aux fournisseurs)
--- À exécuter dans Supabase > SQL Editor, après migration_product_image.sql
--- (les images de référence utilisent le bucket « product-images »). Idempotent.
+-- À exécuter dans Supabase > SQL Editor. Idempotent.
 -- =====================================================================
 
 create extension if not exists "pgcrypto";
+
+-- Stockage des images de référence (bucket partagé avec les photos produits)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('product-images', 'product-images', true, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "product_images_write" on storage.objects;
+create policy "product_images_write" on storage.objects for all to authenticated
+  using (bucket_id = 'product-images') with check (bucket_id = 'product-images');
 
 create table if not exists quote_requests (
   id             uuid primary key default gen_random_uuid(),
