@@ -184,7 +184,7 @@ export default function ProduitsPage() {
     reload();
   }
 
-  if (showCatalogue) return <CatalogueDoc products={filtered} onBack={() => setShowCatalogue(false)} t={t} lang={lang} />;
+  if (showCatalogue) return <CatalogueDoc products={filtered} onBack={() => setShowCatalogue(false)} t={t} />;
 
   return (
     <div>
