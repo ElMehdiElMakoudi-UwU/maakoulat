@@ -210,6 +210,9 @@ export const DICT: Dict = {
   add_product: { fr: "Ajouter un produit", ar: "إضافة منتج" },
   import_csv: { fr: "Importer un CSV", ar: "استيراد CSV" },
   download_template: { fr: "Modèle CSV", ar: "نموذج CSV" },
+  cat_pdf: { fr: "Catalogue PDF", ar: "كتالوج PDF" },
+  cat_no_price: { fr: "Sans prix", ar: "بدون ثمن" },
+  cat_other: { fr: "Autres", ar: "أخرى" },
   import_preview: { fr: "Aperçu de l'import", ar: "معاينة الاستيراد" },
   import_hint: {
     fr: "Colonnes du fichier : name, name_fr, category, unit, purchase_price, sale_price, traiteur_price, vat_rate, supplier. Seule « name » est obligatoire ; l'ordre est libre. traiteur_price est optionnel (vide = même prix que sale_price). Le fournisseur est rattaché s'il existe déjà (même nom). Les produits déjà présents (même nom) sont ignorés.",

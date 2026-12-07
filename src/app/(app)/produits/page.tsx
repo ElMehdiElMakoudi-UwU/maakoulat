@@ -6,6 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { fmtNum, fmtPct } from "@/lib/format";
 import { parseProductsCsv, buildTemplateCsv, type ParsedProductRow } from "@/lib/productImport";
 import type { Product, Supplier } from "@/lib/types";
+import CatalogueDoc from "@/components/CatalogueDoc";
 
 export default function ProduitsPage() {
   const { t, lang } = useI18n();
@@ -23,6 +24,7 @@ export default function ProduitsPage() {
   const [importErr, setImportErr] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importMsg, setImportMsg] = useState("");
+  const [showCatalogue, setShowCatalogue] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -182,6 +184,8 @@ export default function ProduitsPage() {
     reload();
   }
 
+  if (showCatalogue) return <CatalogueDoc products={filtered} onBack={() => setShowCatalogue(false)} t={t} lang={lang} />;
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -194,6 +198,12 @@ export default function ProduitsPage() {
             className="hidden"
             onChange={onImportFile}
           />
+          <button
+            onClick={() => setShowCatalogue(true)}
+            className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold hover:opacity-90"
+          >
+            📄 {t("cat_pdf")}
+          </button>
           <button
             onClick={downloadTemplate}
             className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold hover:opacity-90"
