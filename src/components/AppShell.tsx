@@ -16,6 +16,7 @@ type NavGroup = { key: string; icon: string; items: NavItem[] };
 const NAV_TOP: NavItem[] = [
   { href: "/", key: "nav_dashboard", icon: "📊" },
   { href: "/ventes", key: "nav_sales", icon: "🧾" },
+  { href: "/tournees", key: "nav_trips", icon: "🚐" },
 ];
 
 // Sous-menus repliables
