@@ -8,6 +8,7 @@ import { loadDemandState, toInputs, type DemandState } from "@/lib/demandData";
 import ForecastTab from "@/components/demand/ForecastTab";
 import SeasonsTab from "@/components/demand/SeasonsTab";
 import HistoryTab from "@/components/demand/HistoryTab";
+import Loading from "@/components/Loading";
 
 type Tab = "forecast" | "seasons" | "history";
 
@@ -49,15 +50,13 @@ export default function PrevisionPage() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t("dm_title")}</h1>
-        <div className="flex rounded-lg border border-border bg-surface p-0.5">
+        <h1 className="page-title">{t("dm_title")}</h1>
+        <div className="segmented">
           {tabs.map((x) => (
             <button
               key={x.key}
               onClick={() => setTab(x.key)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-                tab === x.key ? "bg-primary text-primary-fg" : "text-foreground hover:bg-background"
-              }`}
+              aria-pressed={tab === x.key} className="segment"
             >
               {x.label}
             </button>
@@ -68,7 +67,7 @@ export default function PrevisionPage() {
       {error ? (
         <p className="rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>
       ) : !state || !model ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : tab === "forecast" ? (
         <ForecastTab state={state} model={model} />
       ) : tab === "seasons" ? (

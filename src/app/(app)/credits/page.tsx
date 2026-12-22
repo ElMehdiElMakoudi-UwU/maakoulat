@@ -6,6 +6,8 @@ import { useI18n } from "@/lib/i18n";
 import { fmtMoney, today } from "@/lib/format";
 import { annuityPayment, loanSchedule, loanSummary, upcomingEcheances } from "@/lib/loans";
 import type { BankLoan } from "@/lib/types";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 const fmtDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
@@ -95,17 +97,17 @@ export default function CreditsPage() {
   }
 
   async function remove(l: BankLoan) {
-    if (!confirm(t("confirm_delete"))) return;
+    if (!(await confirmDialog(t("confirm_delete")))) return;
     await supabase.from("bank_loans").delete().eq("id", l.id);
     await load();
   }
 
-  if (loading) return <p className="p-8 text-center text-muted">{t("loading")}</p>;
+  if (loading) return <Loading />;
 
   if (missingTable) {
     return (
       <div>
-        <h1 className="mb-4 text-2xl font-bold">{t("loan_title")}</h1>
+        <h1 className="page-title mb-4">{t("loan_title")}</h1>
         <div className="rounded-xl border border-accent/40 bg-accent/5 px-4 py-3 text-sm">{t("loan_missing_table")}</div>
       </div>
     );
@@ -116,7 +118,7 @@ export default function CreditsPage() {
   return (
     <div>
       <div className="mb-5">
-        <h1 className="text-2xl font-bold">{t("loan_title")}</h1>
+        <h1 className="page-title">{t("loan_title")}</h1>
         <p className="text-sm text-muted">{t("loan_subtitle")}</p>
       </div>
 
@@ -135,7 +137,7 @@ export default function CreditsPage() {
       <div className="mb-5 grid gap-5 lg:grid-cols-3">
         {/* Formulaire */}
         <div className="card p-4 lg:col-span-1">
-          <h2 className="mb-3 font-bold">{editingId ? t("loan_edit") : t("loan_add")}</h2>
+          <h2 className="mb-3 font-medium">{editingId ? t("loan_edit") : t("loan_add")}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t("loan_bank")}>
               <input className="input" value={form.bank} onChange={(e) => setForm({ ...form, bank: e.target.value })} />
@@ -176,7 +178,7 @@ export default function CreditsPage() {
               {theoretical > 0 && (
                 <button
                   onClick={() => setForm({ ...form, monthly_payment: theoretical.toFixed(2) })}
-                  className="mt-1 text-xs text-primary hover:underline"
+                  className="btn btn-text btn-sm mt-1"
                 >
                   {t("loan_use_theoretical")} {fmtMoney(theoretical, lang)}
                 </button>
@@ -190,12 +192,12 @@ export default function CreditsPage() {
           </div>
           <div className="mt-4 flex gap-2">
             <button onClick={save} disabled={!canSave}
-              className="flex-1 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">
+              className="btn btn-primary flex-1">
               {editingId ? t("save") : t("add")}
             </button>
             {editingId && (
               <button onClick={() => { setEditingId(null); setForm(EMPTY_FORM); }}
-                className="rounded-lg border border-border px-4 py-2 text-sm">
+                className="btn btn-outline">
                 {t("cancel")}
               </button>
             )}
@@ -204,7 +206,7 @@ export default function CreditsPage() {
 
         {/* Prochaines échéances */}
         <div className="card p-4 lg:col-span-2">
-          <h2 className="font-bold">{t("loan_upcoming")}</h2>
+          <h2 className="font-medium">{t("loan_upcoming")}</h2>
           <p className="mb-3 text-xs text-muted">{t("loan_upcoming_hint")}</p>
           {upcoming.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted">{t("loan_none")}</p>
@@ -239,7 +241,7 @@ export default function CreditsPage() {
       {/* Liste des crédits */}
       <div className="card overflow-x-auto">
         <div className="flex items-center justify-between px-4 pt-4">
-          <h2 className="font-bold">{t("loan_list")}</h2>
+          <h2 className="font-medium">{t("loan_list")}</h2>
           <label className="flex items-center gap-2 text-sm text-muted">
             <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
             {t("loan_show_closed")}
@@ -288,14 +290,14 @@ export default function CreditsPage() {
                       <td className="px-4 py-2 text-end">{fmtMoney(s.remainingCapital, lang)}</td>
                       <td className="px-4 py-2">{s.next ? <bdi dir="ltr">{fmtDate(s.next.date)}</bdi> : <span className="text-success">{t("loan_finished")}</span>}</td>
                       <td className="whitespace-nowrap px-4 py-2 text-end">
-                        <button onClick={() => setOpenId(open ? null : l.id)} className="me-3 text-xs text-primary hover:underline">
+                        <button onClick={() => setOpenId(open ? null : l.id)} className="btn btn-text btn-sm">
                           {t("loan_schedule")}
                         </button>
-                        <button onClick={() => startEdit(l)} className="me-3 text-xs hover:underline">{t("edit")}</button>
-                        <button onClick={() => toggleStatus(l)} className="me-3 text-xs text-muted hover:underline">
+                        <button onClick={() => startEdit(l)} className="btn btn-text btn-sm">{t("edit")}</button>
+                        <button onClick={() => toggleStatus(l)} className="btn btn-text btn-sm text-muted">
                           {l.status === "active" ? t("loan_close") : t("loan_reopen")}
                         </button>
-                        <button onClick={() => remove(l)} className="text-xs text-danger hover:underline">{t("delete")}</button>
+                        <button onClick={() => remove(l)} className="btn btn-text btn-sm text-danger">{t("delete")}</button>
                       </td>
                     </tr>
                     {open && (

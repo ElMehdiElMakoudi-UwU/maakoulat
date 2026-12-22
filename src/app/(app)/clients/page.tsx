@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { fmtNum } from "@/lib/format";
 import type { Client } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 const emptyForm = {
   name: "",
@@ -118,7 +121,7 @@ export default function ClientsPage() {
   }
 
   async function remove(c: Client) {
-    if (!confirm(t("confirm_delete_client"))) return;
+    if (!(await confirmDialog(t("confirm_delete_client")))) return;
     await supabase.from("clients").delete().eq("id", c.id);
     await load();
   }
@@ -133,12 +136,12 @@ export default function ClientsPage() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("clients_title")}</h1>
+          <h1 className="page-title">{t("clients_title")}</h1>
           <p className="max-w-xl text-sm text-muted">{t("clients_hint")}</p>
         </div>
         <button
           onClick={openAdd}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg hover:opacity-90"
+          className="btn btn-primary"
         >
           + {t("add_client")}
         </button>
@@ -151,7 +154,7 @@ export default function ClientsPage() {
         </div>
         <div className="card p-3">
           <div className="text-xs text-muted">{t("invoiced_clients")}</div>
-          <div className="text-xl font-bold text-primary">{fmtNum(nbInvoiced, lang)}</div>
+          <div className="text-xl font-bold">{fmtNum(nbInvoiced, lang)}</div>
         </div>
       </div>
 
@@ -160,7 +163,7 @@ export default function ClientsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("search")}
-          className="w-56 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+          className="w-56 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-focus"
         />
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
@@ -207,11 +210,11 @@ export default function ClientsPage() {
             </label>
           </div>
           <div className="mt-3 flex gap-2">
-            <button onClick={save} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
+            <button onClick={save} className="btn btn-primary">
               {t("save")}
             </button>
             <button onClick={() => { setFormOpen(false); setEditingId(null); }}
-              className="rounded-lg border border-border px-4 py-2 text-sm">
+              className="btn btn-outline">
               {t("cancel")}
             </button>
           </div>
@@ -219,7 +222,7 @@ export default function ClientsPage() {
       )}
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : visible.length === 0 ? (
         <div className="card p-8 text-center text-muted">{t("no_clients")}</div>
       ) : (
@@ -249,18 +252,18 @@ export default function ClientsPage() {
                     <button
                       onClick={() => toggleField(c, "wants_invoice")}
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        c.wants_invoice ? "bg-primary/10 text-primary" : "bg-background text-muted"
+                        c.wants_invoice ? "bg-primary-container text-on-primary-container" : "bg-background text-muted"
                       }`}
                     >
                       {c.wants_invoice ? t("yes_short") : t("no_short")}
                     </button>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-center">
-                    <button onClick={() => toggleField(c, "active")} title="on/off" className="me-3 text-muted hover:text-foreground">
-                      {c.active ? "🟢" : "⚪"}
+                    <button onClick={() => toggleField(c, "active")} title="on/off" className="icon-btn">
+                      <span className={`h-2.5 w-2.5 rounded-full ${c.active ? "bg-success" : "bg-muted/40"}`} />
                     </button>
-                    <button onClick={() => openEdit(c)} className="me-3 text-xs hover:underline">{t("edit")}</button>
-                    <button onClick={() => remove(c)} className="text-danger hover:underline">✕</button>
+                    <button onClick={() => openEdit(c)} className="btn btn-text btn-sm">{t("edit")}</button>
+                    <button onClick={() => remove(c)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                   </td>
                 </tr>
               ))}

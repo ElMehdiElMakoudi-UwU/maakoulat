@@ -37,7 +37,7 @@ export default function LoginPage() {
         <LangToggle />
         <ThemeToggle />
       </div>
-      <div className="card w-full max-w-sm p-7 shadow-sm">
+      <div className="card page-enter w-full max-w-sm p-8">
         <div className="mb-6 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -45,7 +45,7 @@ export default function LoginPage() {
             alt={t("appName")}
             className="mx-auto mb-3 h-28 w-auto rounded-xl bg-white object-contain"
           />
-          <h1 className="text-xl font-bold">{t("appName")}</h1>
+          <h1 className="page-title">{t("appName")}</h1>
           <p className="text-sm text-muted">{t("tagline")}</p>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -56,7 +56,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 outline-none focus:border-primary"
+              className="input min-h-11"
               autoComplete="email"
             />
           </div>
@@ -67,7 +67,7 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 outline-none focus:border-primary"
+              className="input min-h-11"
               autoComplete="current-password"
             />
           </div>
@@ -75,7 +75,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-primary py-2.5 font-semibold text-primary-fg transition hover:opacity-90 disabled:opacity-60"
+            className="btn btn-primary w-full"
           >
             {loading ? t("signing_in") : t("signin")}
           </button>

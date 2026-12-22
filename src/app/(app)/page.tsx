@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import CountUp from "@/components/CountUp";
+import DailySalesChart from "@/components/DailySalesChart";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { currentMonth, fmtMoney, fmtNum, fmtPct, monthLabel, monthRange, today, ttc } from "@/lib/format";
@@ -11,6 +13,8 @@ import { rateMap, totalCommission } from "@/lib/commissions";
 import { totalBonuses, type BonusTier } from "@/lib/bonuses";
 import type { Charge, CommissionRate } from "@/lib/types";
 import { chargesTotalFor } from "@/lib/charges";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
 
 interface SaleRow {
   product_id: string;
@@ -204,6 +208,16 @@ export default function DashboardPage() {
     setEditTargets(false);
   }
 
+  // CA de chaque jour du mois (0 les jours sans vente, rien après aujourd'hui)
+  const daily = useMemo(() => {
+    const byDay = new Map<string, number>();
+    for (const s of sales)
+      byDay.set(s.sale_date, (byDay.get(s.sale_date) ?? 0) + s.quantity * ttc(s.sale_price, products[s.product_id]?.vat_rate ?? 0));
+    const [y, m] = month.split("-").map(Number);
+    const all = Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+    return all.filter((d) => d <= today() || byDay.has(d)).map((date) => ({ date, ca: byDay.get(date) ?? 0 }));
+  }, [sales, products, month]);
+
   const topProducts = useMemo(() => {
     const map = new Map<string, { ca: number; qty: number }>();
     for (const s of sales) {
@@ -222,19 +236,19 @@ export default function DashboardPage() {
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("dashboard_title")}</h1>
+          <h1 className="page-title">{t("dashboard_title")}</h1>
           <p className="text-sm capitalize text-muted">{monthLabel(month, lang)}</p>
         </div>
         <input
           type="month"
           value={month}
           onChange={(e) => setMonth(e.target.value)}
-          className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary"
+          className="input w-auto"
         />
       </div>
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <>
           {/* Alerte échéances fournisseurs */}
@@ -246,7 +260,7 @@ export default function DashboardPage() {
               }`}
             >
               <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span className="font-semibold">⏰ {t("due_alert_title")}</span>
+                <span className="font-semibold"><Icon name="schedule" /> {t("due_alert_title")}</span>
                 {dues.overdue > 0.005 && (
                   <span className="font-medium text-danger">
                     {fmtMoney(dues.overdue, lang)} {t("due_alert_overdue")} ({fmtNum(dues.overdueCount, lang)})
@@ -258,20 +272,49 @@ export default function DashboardPage() {
                   </span>
                 )}
               </span>
-              <span className="text-primary">{t("see_schedule")}</span>
+              <span className="text-link">{t("see_schedule")}</span>
             </Link>
           )}
 
           {/* KPI principaux */}
-          <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi label={t("revenue")} value={fmtMoney(totals.ca, lang)} accent="primary" />
-            <Kpi label={t("gross_profit")} value={fmtMoney(totals.profit, lang)} accent="success" />
-            <Kpi label={t("margin")} value={fmtPct(totals.margin, lang)} />
-            <Kpi
-              label={t("net_result")}
-              value={fmtMoney(netResult, lang)}
-              accent={netResult >= 0 ? "success" : "danger"}
-            />
+          <div className="stagger mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Kpi label={t("revenue")} value={totals.ca} format={(n) => fmtMoney(n, lang)} featured />
+            <Kpi label={t("gross_profit")} value={totals.profit} format={(n) => fmtMoney(n, lang)} />
+            <Kpi label={t("net_result")} value={netResult} format={(n) => fmtMoney(n, lang)}
+              color={netResult >= 0 ? "text-success" : "text-danger"} />
+            <div className="card p-4">
+              <div className="text-sm text-muted">{t("margin")}</div>
+              <div className="mt-2 text-xl font-medium sm:text-2xl">{fmtPct(totals.margin, lang)}</div>
+            </div>
+          </div>
+
+          <div className="mb-5 grid gap-5 lg:grid-cols-3">
+            <div className="card p-4 lg:col-span-2">
+              <h2 className="mb-3 font-medium">{t("daily_revenue")}</h2>
+              {sales.length === 0 ? (
+                <p className="p-6 text-center text-muted">{t("no_data")}</p>
+              ) : (
+                <DailySalesChart days={daily} lang={lang} />
+              )}
+            </div>
+            {/* Résultat */}
+            <div className="card p-4">
+              <h2 className="mb-3 font-medium">{t("net_result")}</h2>
+              <Line label={t("gross_profit")} value={fmtMoney(totals.profit, lang)} positive />
+              <Line label={t("suppliers_paid")} value={fmtMoney(payments, lang)} muted />
+              <Line label={t("fixed_charges")} value={`− ${fmtMoney(charges, lang)}`} />
+              <Line label={t("commissions")} value={`− ${fmtMoney(commissions, lang)}`} />
+              <Line label={t("bonuses")} value={`− ${fmtMoney(bonuses, lang)}`} />
+              <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
+                <span className="font-bold">{t("net_result")}</span>
+                <span className={`text-xl font-bold ${netResult >= 0 ? "text-success" : "text-danger"}`}>
+                  {fmtMoney(netResult, lang)}
+                </span>
+              </div>
+              <p className="mt-2 text-xs text-muted">
+                {t("net_result")} = {t("gross_profit")} − {t("fixed_charges")} − {t("commissions")} − {t("bonuses")}
+              </p>
+            </div>
           </div>
 
           {/* Seuil de rentabilité */}
@@ -280,9 +323,9 @@ export default function DashboardPage() {
           {/* Objectifs du mois */}
           <div className="card mb-5 p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-bold">🎯 {t("targets")}</h2>
+              <h2 className="font-medium">{t("targets")}</h2>
               <button onClick={() => setEditTargets((e) => !e)}
-                className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-background">
+                className="btn btn-outline btn-sm">
                 {t("set_targets")}
               </button>
             </div>
@@ -292,7 +335,7 @@ export default function DashboardPage() {
                   placeholder={t("ca_target")} className="input" />
                 <input type="number" value={profitTargetInput} onChange={(e) => setProfitTargetInput(e.target.value)}
                   placeholder={t("profit_target")} className="input" />
-                <button onClick={saveTargets} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
+                <button onClick={saveTargets} className="btn btn-primary">
                   {t("save")}
                 </button>
               </div>
@@ -309,7 +352,7 @@ export default function DashboardPage() {
           <div className="grid gap-5 lg:grid-cols-2">
             {/* Par vendeur */}
             <div className="card overflow-hidden">
-              <h2 className="border-b border-border px-4 py-3 font-bold">{t("by_seller")}</h2>
+              <h2 className="border-b border-border px-4 py-3 font-medium">{t("by_seller")}</h2>
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-muted">
@@ -340,54 +383,36 @@ export default function DashboardPage() {
               </table>
             </div>
 
-            {/* Résultat */}
-            <div className="card p-4">
-              <h2 className="mb-3 font-bold">{t("net_result")}</h2>
-              <Line label={t("gross_profit")} value={fmtMoney(totals.profit, lang)} positive />
-              <Line label={t("suppliers_paid")} value={fmtMoney(payments, lang)} muted />
-              <Line label={t("fixed_charges")} value={`− ${fmtMoney(charges, lang)}`} />
-              <Line label={t("commissions")} value={`− ${fmtMoney(commissions, lang)}`} />
-              <Line label={t("bonuses")} value={`− ${fmtMoney(bonuses, lang)}`} />
-              <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
-                <span className="font-bold">{t("net_result")}</span>
-                <span className={`text-xl font-bold ${netResult >= 0 ? "text-success" : "text-danger"}`}>
-                  {fmtMoney(netResult, lang)}
-                </span>
-              </div>
-              <p className="mt-2 text-xs text-muted">
-                {t("net_result")} = {t("gross_profit")} − {t("fixed_charges")} − {t("commissions")} − {t("bonuses")}
-              </p>
-            </div>
-          </div>
 
-          {/* Top produits */}
-          <div className="card mt-5 overflow-hidden">
-            <h2 className="border-b border-border px-4 py-3 font-bold">{t("top_products")}</h2>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-muted">
-                  <th className="px-4 py-2 text-start font-medium">{t("product")}</th>
-                  <th className="px-4 py-2 text-end font-medium">{t("quantity")}</th>
-                  <th className="px-4 py-2 text-end font-medium">{t("ca")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {topProducts.map((p, i) => (
-                  <tr key={i}>
-                    <td className="px-4 py-2.5">{p.name}</td>
-                    <td className="px-4 py-2.5 text-end">{fmtNum(p.qty, lang)}</td>
-                    <td className="px-4 py-2.5 text-end font-medium">{fmtMoney(p.ca, lang)}</td>
+            {/* Top produits */}
+            <div className="card overflow-hidden">
+              <h2 className="border-b border-border px-4 py-3 font-medium">{t("top_products")}</h2>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-muted">
+                    <th className="px-4 py-2 text-start font-medium">{t("product")}</th>
+                    <th className="px-4 py-2 text-end font-medium">{t("quantity")}</th>
+                    <th className="px-4 py-2 text-end font-medium">{t("ca")}</th>
                   </tr>
-                ))}
-                {topProducts.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className="p-6 text-center text-muted">
-                      {t("no_data")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {topProducts.map((p, i) => (
+                    <tr key={i}>
+                      <td className="px-4 py-2.5">{p.name}</td>
+                      <td className="px-4 py-2.5 text-end">{fmtNum(p.qty, lang)}</td>
+                      <td className="px-4 py-2.5 text-end font-medium">{fmtMoney(p.ca, lang)}</td>
+                    </tr>
+                  ))}
+                  {topProducts.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="p-6 text-center text-muted">
+                        {t("no_data")}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </>
       )}
@@ -418,7 +443,7 @@ function BreakevenCard({
   if (be.ca === null) {
     return (
       <div className="card mb-5 p-4">
-        <h2 className="mb-2 font-bold">⚖️ {t("breakeven")}</h2>
+        <h2 className="mb-2 font-medium">{t("breakeven")}</h2>
         <p className="text-sm text-muted">{t("breakeven_no_margin")}</p>
       </div>
     );
@@ -440,7 +465,7 @@ function BreakevenCard({
   return (
     <div className="card mb-5 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-bold">⚖️ {t("breakeven")}</h2>
+        <h2 className="font-medium">{t("breakeven")}</h2>
         {status && (
           <span className={`text-sm font-medium ${status.tone === "success" ? "text-success" : status.tone === "danger" ? "text-danger" : "text-accent"}`}>
             {status.text}
@@ -451,7 +476,7 @@ function BreakevenCard({
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div>
           <div className="text-xs text-muted">{t("breakeven_ca")}</div>
-          <div className="text-lg font-bold text-primary">{fmtMoney(be.ca, lang)}</div>
+          <div className="text-lg font-bold">{fmtMoney(be.ca, lang)}</div>
         </div>
         <div>
           <div className="text-xs text-muted">{t("breakeven_fixed")}</div>
@@ -475,8 +500,8 @@ function BreakevenCard({
       </div>
 
       <div className="relative h-3 w-full overflow-hidden rounded-full bg-background">
-        <div className="h-full rounded-full transition-all"
-          style={{ width: `${fillPct}%`, background: reached ? "var(--success)" : "var(--primary)" }} />
+        <div className="bar-grow h-full rounded-full transition-all"
+          style={{ width: `${fillPct}%`, background: reached ? "var(--success)" : "var(--gold)" }} />
         <div className="absolute top-0 h-full w-0.5 bg-foreground" style={{ insetInlineStart: `${markerPct}%` }} />
       </div>
       <div className="mt-1 flex flex-wrap justify-between gap-2 text-xs text-muted">
@@ -493,24 +518,22 @@ function BreakevenCard({
 function Kpi({
   label,
   value,
-  accent,
+  format,
+  color = "",
+  featured = false,
 }: {
   label: string;
-  value: string;
-  accent?: "primary" | "success" | "danger";
+  value: number;
+  format: (n: number) => string;
+  color?: string;
+  featured?: boolean;
 }) {
-  const color =
-    accent === "primary"
-      ? "text-primary"
-      : accent === "success"
-      ? "text-success"
-      : accent === "danger"
-      ? "text-danger"
-      : "text-foreground";
   return (
-    <div className="card p-4">
-      <div className="text-xs font-medium text-muted">{label}</div>
-      <div className={`mt-1 text-xl font-bold ${color}`}>{value}</div>
+    <div className={`card p-4 ${featured ? "bg-primary-container text-on-primary-container" : ""}`}>
+      <div className={`text-sm ${featured ? "" : "text-muted"}`}>{label}</div>
+      <div className={`mt-2 whitespace-nowrap text-xl font-medium tabular-nums sm:text-2xl ${color}`}>
+        <CountUp value={value} format={format} />
+      </div>
     </div>
   );
 }
@@ -538,8 +561,8 @@ function Progress({
         <span className={reached ? "font-semibold text-success" : "text-muted"}>{fmtPct(pct, lang)} {tOf}</span>
       </div>
       <div className="h-2.5 w-full overflow-hidden rounded-full bg-background">
-        <div className="h-full rounded-full transition-all"
-          style={{ width: `${clamped * 100}%`, background: reached ? "var(--success)" : "var(--primary)" }} />
+        <div className="bar-grow h-full rounded-full transition-all"
+          style={{ width: `${clamped * 100}%`, background: reached ? "var(--success)" : "var(--gold)" }} />
       </div>
       <div className="mt-1 text-xs text-muted">{fmtMoney(current, lang)} / {fmtMoney(target, lang)}</div>
     </div>

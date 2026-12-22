@@ -9,6 +9,7 @@ import { DemandModel } from "@/lib/demandForecast";
 import { loadDemandState, toInputs } from "@/lib/demandData";
 import type { Product } from "@/lib/types";
 import { CoefBadge } from "./ForecastTab";
+import Loading from "@/components/Loading";
 
 /**
  * Panneau de suggestion de quantités pour un bon de commande :
@@ -57,8 +58,8 @@ export default function OrderSuggest({
   return (
     <div className="no-print card mb-4 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">📈 {t("dm_suggest_title")}</h2>
-        <button onClick={onClose} className="text-sm text-muted hover:underline">{t("cancel")}</button>
+        <h2 className="font-medium">{t("dm_suggest_title")}</h2>
+        <button onClick={onClose} className="btn btn-text btn-sm text-muted">{t("cancel")}</button>
       </div>
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <label className="text-sm">
@@ -76,7 +77,7 @@ export default function OrderSuggest({
       {error ? (
         <p className="text-sm text-danger">{error}</p>
       ) : !model ? (
-        <p className="p-4 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <>
           <div className="max-h-80 overflow-auto rounded border border-border">
@@ -99,7 +100,7 @@ export default function OrderSuggest({
                     <td className="px-3 py-1.5 text-end">
                       <input type="number" min={0} value={stock[r.p.id] ?? ""} placeholder="0"
                         onChange={(e) => setStock({ ...stock, [r.p.id]: e.target.value })}
-                        className="w-20 rounded border border-border px-1.5 py-1 text-end focus:border-primary focus:outline-none" />
+                        className="w-20 rounded border border-border px-1.5 py-1 text-end focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-1.5 text-end font-bold tabular-nums">{fmtNum(r.suggested, lang)}</td>
                   </tr>
@@ -113,7 +114,7 @@ export default function OrderSuggest({
           <button
             onClick={() => onApply(rows.filter((r) => r.suggested > 0).map((r) => ({ product: r.p, quantity: r.suggested })))}
             disabled={!rows.some((r) => r.suggested > 0)}
-            className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50"
+            className="btn btn-primary mt-3"
           >
             {t("dm_apply")}
           </button>

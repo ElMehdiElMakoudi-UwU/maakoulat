@@ -9,6 +9,8 @@ import type { Charge, CommissionRate, Seller } from "@/lib/types";
 import { chargeAppliesTo } from "@/lib/charges";
 import { rateMap, totalCommission } from "@/lib/commissions";
 import { totalBonuses, type BonusTier } from "@/lib/bonuses";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
 
 interface Prod { id: string; name: string; category: string | null; vat_rate: number }
 interface Sale { product_id: string; seller_id: string; sale_date: string; quantity: number; purchase_price: number; sale_price: number }
@@ -168,36 +170,36 @@ export default function RapportsPage() {
       {/* Barre d'outils (non imprimée) */}
       <div className="no-print mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("reports_title")}</h1>
+          <h1 className="page-title">{t("reports_title")}</h1>
           <p className="text-sm text-muted">{t("reports_hint")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select value={sellerId} onChange={(e) => setSellerId(e.target.value)}
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary">
+            className="input w-auto">
             <option value="all">{t("all_sellers")}</option>
             {sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)}
-            className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary" />
-          <button onClick={exportCsv} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium hover:bg-background">
-            ⬇️ {t("export_csv")}
+            className="input w-auto" />
+          <button onClick={exportCsv} className="btn btn-outline">
+            <Icon name="download" /> {t("export_csv")}
           </button>
-          <button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
-            🖨️ {t("print_pdf")}
+          <button onClick={() => window.print()} className="btn btn-primary">
+            <Icon name="print" /> {t("print_pdf")}
           </button>
         </div>
       </div>
       <p className="no-print mb-4 text-xs text-muted">{t("share_hint")}</p>
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <div className="print-area space-y-5">
           {/* En-tête du rapport */}
           <div className="card p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="text-xl font-bold">{t("report_title")}</h2>
+                <h2 className="text-xl font-medium">{t("report_title")}</h2>
                 <p className="text-sm text-muted">
                   {t("period")} : <span className="capitalize">{monthLabel(month, lang)}</span>
                   {" · "}
@@ -211,7 +213,7 @@ export default function RapportsPage() {
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Stat label={t("ca")} value={fmtMoney(tot.ca, lang)} color="text-primary" />
+              <Stat label={t("ca")} value={fmtMoney(tot.ca, lang)} color="text-foreground" />
               <Stat label={t("profit")} value={fmtMoney(tot.profit, lang)} color="text-success" />
               <Stat label={t("margin_rate")} value={fmtPct(tot.margin, lang)} />
               <Stat label={t("items_sold")} value={fmtNum(tot.qty, lang)} />
@@ -222,7 +224,7 @@ export default function RapportsPage() {
           {sellerId === "all" && (
             <div className="card p-5">
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-bold">💰 {t("month_profit")}</h3>
+                <h3 className="font-medium">{t("month_profit")}</h3>
                 <span className="text-xs capitalize text-muted">{monthLabel(month, lang)}</span>
               </div>
               <div className="grid gap-5 lg:grid-cols-2">

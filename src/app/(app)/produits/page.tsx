@@ -7,6 +7,9 @@ import { fmtNum, fmtPct } from "@/lib/format";
 import { parseProductsCsv, buildTemplateCsv, type ParsedProductRow } from "@/lib/productImport";
 import type { Product, Supplier } from "@/lib/types";
 import CatalogueDoc from "@/components/CatalogueDoc";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog, notify } from "@/components/Feedback";
 
 export default function ProduitsPage() {
   const { t, lang } = useI18n();
@@ -121,7 +124,7 @@ export default function ProduitsPage() {
     const p = photoFor;
     if (!file || !p) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      alert(t("photo_invalid"));
+      notify(t("photo_invalid"));
       return;
     }
     setPhotoBusy(p.id);
@@ -129,14 +132,14 @@ export default function ProduitsPage() {
     const { error } = await supabase.storage.from("product-images").upload(path, file, { contentType: file.type });
     if (error) {
       setPhotoBusy(null);
-      alert(error.message);
+      notify(error.message);
       return;
     }
     const url = supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
     const { error: dbErr } = await supabase.from("products").update({ image_url: url }).eq("id", p.id);
     if (dbErr) {
       await supabase.storage.from("product-images").remove([path]);
-      alert(dbErr.message);
+      notify(dbErr.message);
     } else {
       const old = photoPath(p.image_url);
       if (old) await supabase.storage.from("product-images").remove([old]);
@@ -146,16 +149,16 @@ export default function ProduitsPage() {
   }
 
   async function removePhoto(p: Product) {
-    if (!confirm(t("photo_remove") + " ?")) return;
+    if (!(await confirmDialog(t("photo_remove") + " ?"))) return;
     const { error } = await supabase.from("products").update({ image_url: null }).eq("id", p.id);
-    if (error) return alert(error.message);
+    if (error) return notify(error.message);
     const old = photoPath(p.image_url);
     if (old) await supabase.storage.from("product-images").remove([old]);
     setProducts((list) => list.map((x) => (x.id === p.id ? { ...x, image_url: null } : x)));
   }
 
   async function remove(p: Product) {
-    if (!confirm(t("confirm_delete"))) return;
+    if (!(await confirmDialog(t("confirm_delete")))) return;
     await supabase.from("products").delete().eq("id", p.id);
     const old = photoPath(p.image_url);
     if (old) await supabase.storage.from("product-images").remove([old]);
@@ -236,7 +239,7 @@ export default function ProduitsPage() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t("products_title")}</h1>
+        <h1 className="page-title">{t("products_title")}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fileRef}
@@ -248,25 +251,25 @@ export default function ProduitsPage() {
           <input ref={photoRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onPhotoFile} />
           <button
             onClick={() => setShowCatalogue(true)}
-            className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold hover:opacity-90"
+            className="btn btn-outline"
           >
-            📄 {t("cat_pdf")}
+            <Icon name="description" /> {t("cat_pdf")}
           </button>
           <button
             onClick={downloadTemplate}
-            className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold hover:opacity-90"
+            className="btn btn-outline"
           >
             {t("download_template")}
           </button>
           <button
             onClick={() => fileRef.current?.click()}
-            className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold hover:opacity-90"
+            className="btn btn-outline"
           >
             {t("import_csv")}
           </button>
           <button
             onClick={() => setAdding((a) => !a)}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg hover:opacity-90"
+            className="btn btn-primary"
           >
             + {t("add_product")}
           </button>
@@ -274,7 +277,7 @@ export default function ProduitsPage() {
       </div>
 
       {importMsg && (
-        <p className="mb-4 rounded-lg bg-primary/10 px-4 py-2 text-sm text-primary">{importMsg}</p>
+        <p className="mb-4 rounded-lg bg-primary-container px-4 py-2 text-sm text-on-primary-container">{importMsg}</p>
       )}
 
       {importErr && (
@@ -286,8 +289,8 @@ export default function ProduitsPage() {
       {importRows && (
         <div className="card mb-4 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">{t("import_preview")}</h2>
-            <button onClick={() => setImportRows(null)} className="text-sm text-muted hover:underline">
+            <h2 className="font-medium">{t("import_preview")}</h2>
+            <button onClick={() => setImportRows(null)} className="btn btn-text btn-sm text-muted">
               {t("cancel")}
             </button>
           </div>
@@ -337,7 +340,7 @@ export default function ProduitsPage() {
               <button
                 onClick={confirmImport}
                 disabled={importing || importNew.length === 0}
-                className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50"
+                className="btn btn-primary mt-3"
               >
                 {importing ? t("importing") : `${t("import_confirm")} (${fmtNum(importNew.length, lang)})`}
               </button>
@@ -350,7 +353,7 @@ export default function ProduitsPage() {
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="ms-auto rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+          className="ms-auto rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-focus"
         >
           <option value="all">{t("all_categories")}</option>
           {categories.map((c) => (
@@ -361,7 +364,7 @@ export default function ProduitsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("search")}
-          className="w-48 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+          className="w-48 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-focus"
         />
       </div>
 
@@ -392,10 +395,10 @@ export default function ProduitsPage() {
             <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger sm:col-span-4">{addErr}</p>
           )}
           <div className="flex gap-2 sm:col-span-4">
-            <button onClick={addProduct} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
+            <button onClick={addProduct} className="btn btn-primary">
               {t("save")}
             </button>
-            <button onClick={() => { setAdding(false); setAddErr(""); }} className="rounded-lg border border-border px-4 py-2 text-sm">
+            <button onClick={() => { setAdding(false); setAddErr(""); }} className="btn btn-outline">
               {t("cancel")}
             </button>
           </div>
@@ -404,7 +407,7 @@ export default function ProduitsPage() {
 
       <div className="card overflow-x-auto">
         {loading ? (
-          <p className="p-8 text-center text-muted">{t("loading")}</p>
+          <Loading />
         ) : (
           <table className="w-full min-w-[1020px] text-sm">
             <thead>
@@ -439,54 +442,54 @@ export default function ProduitsPage() {
                           {photoBusy === p.id ? "…" : p.image_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={p.image_url} alt="" className="h-full w-full object-cover" />
-                          ) : "📷"}
+                          ) : <Icon name="photo_camera" />}
                         </button>
                         {p.image_url && (
                           <button onClick={() => removePhoto(p)} title={t("photo_remove")} aria-label={t("photo_remove")}
-                            className="text-xs text-danger hover:underline">✕</button>
+                            className="icon-btn text-danger"><Icon name="close" /></button>
                         )}
                       </div>
                     </td>
                     <td className="px-3 py-2">
                       <input defaultValue={p.name} onBlur={(e) => updateField(p, "name", e.target.value)}
-                        className="w-full min-w-[160px] rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-full min-w-[160px] rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2">
                       <input defaultValue={p.name_fr ?? ""} onBlur={(e) => updateField(p, "name_fr", e.target.value)}
                         dir="ltr" placeholder="—"
-                        className="w-full min-w-[150px] rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-full min-w-[150px] rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2">
                       <input defaultValue={p.category ?? ""} onBlur={(e) => updateField(p, "category", e.target.value)}
-                        className="w-28 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-28 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2">
                       <select value={p.supplier_id ?? ""} onChange={(e) => updateField(p, "supplier_id", e.target.value)}
-                        className="w-36 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none">
+                        className="w-36 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none">
                         <option value="">{t("no_supplier")}</option>
                         {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                     </td>
                     <td className="px-3 py-2 text-end">
                       <input type="number" defaultValue={p.purchase_price} onBlur={(e) => updateField(p, "purchase_price", e.target.value)}
-                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2 text-end">
                       <input type="number" defaultValue={p.sale_price} onBlur={(e) => updateField(p, "sale_price", e.target.value)}
-                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2 text-end">
                       <input type="number" defaultValue={p.traiteur_price ?? ""} placeholder={t("same_as_sale_price")}
                         onBlur={(e) => updateField(p, "traiteur_price", e.target.value)}
-                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2 text-end">
                       <input type="number" defaultValue={p.vat_rate} onBlur={(e) => updateField(p, "vat_rate", e.target.value)}
-                        className="w-16 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-16 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2 text-end text-muted">{fmtPct(margin, lang)}</td>
                     <td className="px-3 py-2 text-end">
-                      <button onClick={() => remove(p)} className="text-danger hover:underline">✕</button>
+                      <button onClick={() => remove(p)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                     </td>
                   </tr>
                 );

@@ -8,6 +8,9 @@ import { useCompany } from "@/lib/settings";
 import { fetchLogoDataUrl, pdfToBase64 } from "@/lib/bcPdf";
 import { buildQuotePdf, DEFAULT_QUOTE_INTRO, DEFAULT_QUOTE_CLOSING } from "@/lib/quotePdf";
 import type { Supplier } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog, notify } from "@/components/Feedback";
 
 type QuoteRequest = {
   id: string;
@@ -65,7 +68,7 @@ export default function DemandesDevisPage() {
     ]);
   }
   function applyAll([rRes, iRes, sRes]: Awaited<ReturnType<typeof queryAll>>) {
-    if (rRes.error) alert(rRes.error.message);
+    if (rRes.error) notify(rRes.error.message);
     setRequests((rRes.data as QuoteRequest[]) ?? []);
     setItems((iRes.data as QuoteItem[]) ?? []);
     setSuppliers((sRes.data as Supplier[]) ?? []);
@@ -129,14 +132,14 @@ export default function DemandesDevisPage() {
     e.target.value = "";
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      alert(t("photo_invalid"));
+      notify(t("photo_invalid"));
       return;
     }
     setUploading(idx);
     const path = `quotes/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${file.type.split("/")[1]}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type });
     setUploading(null);
-    if (error) return alert(error.message);
+    if (error) return notify(error.message);
     updateLine(idx, { image_url: supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl });
   }
 
@@ -192,7 +195,7 @@ export default function DemandesDevisPage() {
       setEditId(id);
       showFlash(t("qr_saved"));
     } catch (e) {
-      alert((e as Error).message);
+      notify((e as Error).message);
     } finally {
       setBusy("");
     }
@@ -219,7 +222,7 @@ export default function DemandesDevisPage() {
     `Demande_de_devis${header.supplier_name.trim() ? "_" + header.supplier_name.trim().replace(/[^\w-]+/g, "_") : ""}_${header.request_date}.pdf`;
 
   async function downloadPdf() {
-    if (!validLines().length) return alert(t("no_data"));
+    if (!validLines().length) return notify(t("no_data"));
     setBusy("pdf");
     try {
       (await makeDoc()).save(filename());
@@ -230,9 +233,9 @@ export default function DemandesDevisPage() {
 
   async function sendEmail() {
     const to = header.supplier_email.trim();
-    if (!to) return alert(t("qr_no_email"));
-    if (!validLines().length) return alert(t("no_data"));
-    if (!confirm(`${t("qr_confirm_send")} ${to} ?`)) return;
+    if (!to) return notify(t("qr_no_email"));
+    if (!validLines().length) return notify(t("no_data"));
+    if (!(await confirmDialog(`${t("qr_confirm_send")} ${to} ?`))) return;
     setBusy("send");
     try {
       const doc = await makeDoc();
@@ -255,7 +258,7 @@ export default function DemandesDevisPage() {
         showFlash(t("email_sent"));
       } else {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
-        alert(
+        notify(
           err.error === "not_configured" ? t("email_not_configured")
           : err.error === "auth_failed" ? t("test_email_auth_failed")
           : err.error === "smtp_blocked" ? t("test_email_smtp_blocked")
@@ -263,17 +266,17 @@ export default function DemandesDevisPage() {
         );
       }
     } catch {
-      alert(t("email_error"));
+      notify(t("email_error"));
     } finally {
       setBusy("");
     }
   }
 
   async function removeRequest(r: QuoteRequest) {
-    if (!confirm(t("qr_confirm_delete"))) return;
+    if (!(await confirmDialog(t("qr_confirm_delete")))) return;
     const urls = itemsOf(r.id).map((i) => i.image_url);
     const { error } = await supabase.from("quote_requests").delete().eq("id", r.id);
-    if (error) return alert(error.message);
+    if (error) return notify(error.message);
     const others = new Set(items.filter((i) => i.request_id !== r.id).map((i) => i.image_url));
     const paths = urls.filter((u) => u && !others.has(u)).map(storagePath).filter(Boolean) as string[];
     if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
@@ -282,15 +285,15 @@ export default function DemandesDevisPage() {
 
   const statusLabel = (s: QuoteRequest["status"]) => (s === "sent" ? t("status_sent") : t("status_draft"));
 
-  if (loading) return <p className="p-8 text-center text-muted">{t("loading")}</p>;
+  if (loading) return <Loading />;
 
   // =================== LISTE ===================
   if (editId === null) {
     return (
       <div>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">{t("qr_title")}</h1>
-          <button onClick={openNew} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
+          <h1 className="page-title">{t("qr_title")}</h1>
+          <button onClick={openNew} className="btn btn-primary">
             + {t("qr_new")}
           </button>
         </div>
@@ -315,8 +318,8 @@ export default function DemandesDevisPage() {
                     <span className="rounded-full bg-background px-2 py-0.5 text-xs">{statusLabel(r.status)}</span>
                   </td>
                   <td className="px-4 py-2.5 text-end whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    <button onClick={() => duplicate(r)} className="mx-1 text-muted hover:underline" title={t("duplicate")}>⧉</button>
-                    <button onClick={() => removeRequest(r)} className="mx-1 text-danger hover:underline">✕</button>
+                    <button onClick={() => duplicate(r)} className="btn btn-text btn-sm text-muted" title={t("duplicate")}><Icon name="content_copy" /></button>
+                    <button onClick={() => removeRequest(r)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                   </td>
                 </tr>
               ))}
@@ -334,21 +337,21 @@ export default function DemandesDevisPage() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <button onClick={() => { setEditId(null); loadAll(); }} className="text-sm text-muted hover:underline">
+        <button onClick={() => { setEditId(null); loadAll(); }} className="btn btn-text btn-sm text-muted">
           {t("back_to_list")}
         </button>
         <div className="flex flex-wrap items-center gap-2">
           {flash && <span className="text-sm font-medium text-success">{flash}</span>}
           <button onClick={downloadPdf} disabled={!!busy}
-            className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold disabled:opacity-60">
-            ⬇️ {t("download_pdf")}
+            className="btn btn-outline">
+            <Icon name="download" /> {t("download_pdf")}
           </button>
           <button onClick={sendEmail} disabled={!!busy}
-            className="rounded-lg border border-primary bg-surface px-4 py-2 text-sm font-semibold text-primary disabled:opacity-60">
-            {busy === "send" ? t("sending_email") : `✉️ ${t("send_email_btn")}`}
+            className="btn btn-outline">
+            {busy === "send" ? t("sending_email") : <><Icon name="mail" /> {t("send_email_btn")}</>}
           </button>
           <button onClick={save} disabled={!!busy}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-60">
+            className="btn btn-primary">
             {busy === "save" ? t("saving") : t("save")}
           </button>
         </div>
@@ -390,7 +393,7 @@ export default function DemandesDevisPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={company.logoPath} alt={company.name} className="h-16 w-auto" />
         </div>
-        <h2 className="mb-3 text-lg font-bold">{t("qr_doc_title")}</h2>
+        <h2 className="mb-3 text-lg font-medium">{t("qr_doc_title")}</h2>
 
         <label className="mb-4 block text-sm">
           <span className="mb-1 block text-muted">{t("qr_intro")}</span>
@@ -424,11 +427,11 @@ export default function DemandesDevisPage() {
                       <div className="flex items-center gap-2">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={l.image_url} alt={l.designation || l.reference} className="h-14 w-14 rounded border border-border object-contain" />
-                        <button onClick={() => updateLine(idx, { image_url: null })} className="text-danger hover:underline"
-                          title={t("photo_remove")} aria-label={t("photo_remove")}>✕</button>
+                        <button onClick={() => updateLine(idx, { image_url: null })} className="icon-btn text-danger"
+                          title={t("photo_remove")} aria-label={t("photo_remove")}><Icon name="close" /></button>
                       </div>
                     ) : (
-                      <label className="cursor-pointer text-sm font-medium text-primary hover:underline">
+                      <label className="btn btn-text btn-sm cursor-pointer">
                         {uploading === idx ? "…" : t("qr_add_image")}
                         <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
                           disabled={uploading !== null} onChange={(e) => onImageFile(idx, e)} />
@@ -438,7 +441,7 @@ export default function DemandesDevisPage() {
                   <td className="px-2 py-1.5 text-end align-top">
                     <button
                       onClick={() => setLines((ls) => (ls.length === 1 ? [emptyLine()] : ls.filter((_, i) => i !== idx)))}
-                      className="text-danger hover:underline">✕</button>
+                      className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                   </td>
                 </tr>
               ))}
@@ -446,7 +449,7 @@ export default function DemandesDevisPage() {
           </table>
         </div>
         <button onClick={() => setLines((ls) => [...ls, emptyLine()])}
-          className="mt-3 text-sm font-medium text-primary hover:underline">
+          className="btn btn-text btn-sm mt-3">
           {t("add_line")}
         </button>
 

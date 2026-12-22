@@ -10,6 +10,7 @@ import {
 } from "@/lib/fleet";
 import type { Vehicle } from "@/lib/types";
 import type { MapPoint } from "./FleetMap";
+import Icon from "@/components/Icon";
 
 const FleetMap = dynamic(() => import("./FleetMap"), { ssr: false });
 
@@ -163,11 +164,11 @@ export default function TripPlanner({
 
         {/* Arrêts */}
         <div className="card p-4 lg:col-span-2">
-          <h2 className="mb-2 font-bold">{t("fl_route")}</h2>
+          <h2 className="mb-2 font-medium">{t("fl_route")}</h2>
           <div className="mb-2 flex flex-wrap gap-1.5">
             {PLACES.map((p) => (
               <button key={p.name} onClick={() => addStop(p)}
-                className="rounded-full border border-border px-2.5 py-0.5 text-xs hover:border-primary hover:text-primary">
+                className="btn btn-outline btn-sm">
                 + {p.name}
               </button>
             ))}
@@ -176,7 +177,7 @@ export default function TripPlanner({
             <input className="input" placeholder={t("fl_search_place")} value={query}
               onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && runSearch()} />
             <button onClick={runSearch} disabled={searching}
-              className="rounded-lg border border-border px-3 text-sm disabled:opacity-50">🔍</button>
+              className="btn btn-outline"><Icon name="search" /></button>
           </div>
           {results.length > 0 && (
             <div className="mb-2 flex flex-col rounded-lg border border-border text-sm">
@@ -188,17 +189,17 @@ export default function TripPlanner({
           )}
 
           <ol className="mb-2 flex flex-col gap-1 text-sm">
-            <li className="flex items-center gap-2 text-muted">🏠 {DEPOT.name}</li>
+            <li className="flex items-center gap-2 text-muted"><Icon name="home" /> {DEPOT.name}</li>
             {stops.map((s, i) => (
               <li key={i} className="flex items-center gap-2">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-black">{i + 1}</span>
                 <span className="flex-1 truncate">{s.name}</span>
-                <button onClick={() => moveStop(i, -1)} className="text-xs text-muted">▲</button>
-                <button onClick={() => moveStop(i, 1)} className="text-xs text-muted">▼</button>
-                <button onClick={() => setStops(stops.filter((_, j) => j !== i))} className="text-xs text-danger">✕</button>
+                <button onClick={() => moveStop(i, -1)} aria-label="↑" className="icon-btn text-muted"><Icon name="arrow_upward" /></button>
+                <button onClick={() => moveStop(i, 1)} aria-label="↓" className="icon-btn text-muted"><Icon name="arrow_downward" /></button>
+                <button onClick={() => setStops(stops.filter((_, j) => j !== i))} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
               </li>
             ))}
-            {roundTrip && <li className="flex items-center gap-2 text-muted">🏠 {t("fl_return_depot")}</li>}
+            {roundTrip && <li className="flex items-center gap-2 text-muted"><Icon name="home" /> {t("fl_return_depot")}</li>}
           </ol>
           <div className="flex items-center justify-between">
             <label className="flex items-center gap-2 text-sm">
@@ -206,7 +207,7 @@ export default function TripPlanner({
               {t("fl_round_trip")}
             </label>
             {stops.length > 0 && (
-              <button onClick={() => setStops([])} className="text-xs text-danger hover:underline">{t("fl_clear_stops")}</button>
+              <button onClick={() => setStops([])} className="btn btn-text btn-sm text-danger">{t("fl_clear_stops")}</button>
             )}
           </div>
         </div>
@@ -214,7 +215,7 @@ export default function TripPlanner({
 
       {/* Simulation carburant */}
       <div className="card p-4">
-        <h2 className="mb-3 font-bold">⛽ {t("fl_fuel_sim")}</h2>
+        <h2 className="mb-3 font-medium">{t("fl_fuel_sim")}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Field label={t("fl_vehicle")}>
             <select className="input" value={vehicleId} onChange={(e) => pickVehicle(e.target.value)}>
@@ -225,7 +226,7 @@ export default function TripPlanner({
           <Field label={t("fl_consumption")}>
             <input type="number" min={0} step={0.1} className="input" value={l100} onChange={(e) => setL100(e.target.value)} />
             {vStats?.realConsumption != null && (
-              <button onClick={() => setL100(vStats.realConsumption!.toFixed(1))} className="mt-1 text-xs text-primary hover:underline">
+              <button onClick={() => setL100(vStats.realConsumption!.toFixed(1))} className="btn btn-text btn-sm mt-1">
                 {t("fl_use_real")} {fmtNum(vStats.realConsumption, lang)} L
               </button>
             )}
@@ -256,7 +257,7 @@ export default function TripPlanner({
 
       {/* Plan de rentabilité */}
       <div className="card p-4">
-        <h2 className="font-bold">📈 {t("fl_plan_title")}</h2>
+        <h2 className="font-medium">{t("fl_plan_title")}</h2>
         <p className="mb-3 text-xs text-muted">{t("fl_plan_hint")}</p>
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -359,7 +360,7 @@ function Stat({ label, value, sub, strong }: { label: string; value: string; sub
   return (
     <div className="rounded-xl bg-background p-3">
       <div className="text-xs font-medium text-muted">{label}</div>
-      <div className={`mt-0.5 text-lg font-bold ${strong ? "text-primary" : ""}`}>{value}</div>
+      <div className={`mt-0.5 text-lg font-bold ${strong ? "text-foreground" : ""}`}>{value}</div>
       {sub && <div className="text-xs text-muted">{sub}</div>}
     </div>
   );

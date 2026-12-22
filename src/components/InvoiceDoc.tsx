@@ -5,6 +5,7 @@ import { fmtMoney, fmtNum } from "@/lib/format";
 import { useCompany } from "@/lib/settings";
 import { invoiceTotals } from "@/lib/ventilation";
 import type { SalesInvoice, SalesInvoiceItem } from "@/lib/types";
+import Icon from "@/components/Icon";
 
 export default function InvoiceDoc({
   invoice,
@@ -41,14 +42,14 @@ export default function InvoiceDoc({
     <div>
       {onBack && (
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
-        <button onClick={onBack} className="rounded-lg border border-border px-4 py-2 text-sm">
+        <button onClick={onBack} className="btn btn-outline">
           {t("back_to_list")}
         </button>
         <button
           onClick={() => window.print()}
-          className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold"
+          className="btn btn-outline"
         >
-          🖨️ {t("print_pdf")}
+          <Icon name="print" /> {t("print_pdf")}
         </button>
       </div>
       )}
@@ -129,7 +130,7 @@ export default function InvoiceDoc({
               <span>{t("vat_amount")}</span>
               <span className="font-semibold">{fmtMoney(tot.tva, lang)}</span>
             </div>
-            <div className="flex justify-between border-t-2 border-primary pt-1 text-base font-bold text-primary">
+            <div className="flex justify-between border-t-2 border-primary pt-1 text-base font-bold">
               <span>{t("total_ttc")}</span>
               <span>{fmtMoney(tot.ttc, lang)}</span>
             </div>

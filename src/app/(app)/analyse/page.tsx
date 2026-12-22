@@ -19,6 +19,7 @@ import { useI18n } from "@/lib/i18n";
 import { currentMonth, fmtMoney, fmtNum, fmtPct, monthLabel, monthRange, ttc } from "@/lib/format";
 import { SERIES, SELLER_HUES, STATUS, INK } from "@/lib/chartColors";
 import type { Product, Seller } from "@/lib/types";
+import Loading from "@/components/Loading";
 
 interface SaleRow {
   product_id: string;
@@ -187,19 +188,19 @@ export default function AnalysePage() {
     <div dir="ltr">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3" dir={lang === "ar" ? "rtl" : "ltr"}>
         <div>
-          <h1 className="text-2xl font-bold">{t("analysis_title")}</h1>
+          <h1 className="page-title">{t("analysis_title")}</h1>
           <p className="text-sm capitalize text-muted">{monthLabel(month, lang)}</p>
         </div>
         <input
           type="month"
           value={month}
           onChange={(e) => setMonth(e.target.value)}
-          className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary"
+          className="input w-auto"
         />
       </div>
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <div className="space-y-5">
           {/* A) Évolution quotidienne */}
@@ -212,8 +213,8 @@ export default function AnalysePage() {
                   tickFormatter={(v) => new Intl.NumberFormat("fr").format(v as number)} />
                 <Tooltip content={<MoneyTooltip lang={lang} />} />
                 <Legend />
-                <Line isAnimationActive={false} type="monotone" dataKey="ca" name={t("ca")} stroke={SERIES.ca} strokeWidth={2} dot={{ r: 3 }} />
-                <Line isAnimationActive={false} type="monotone" dataKey="profit" name={t("profit")} stroke={SERIES.profit} strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="ca" name={t("ca")} stroke={SERIES.ca} strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="profit" name={t("profit")} stroke={SERIES.profit} strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           </ChartCard>
@@ -233,7 +234,7 @@ export default function AnalysePage() {
                     <Tooltip content={<MoneyTooltip lang={lang} />} />
                     <Legend />
                     {sellers.map((s, i) => (
-                      <Bar isAnimationActive={false} key={s.id} dataKey={s.name} stackId="ca" fill={SELLER_HUES[i % SELLER_HUES.length]}
+                      <Bar key={s.id} dataKey={s.name} stackId="ca" fill={SELLER_HUES[i % SELLER_HUES.length]}
                         radius={i === sellers.length - 1 ? [4, 4, 0, 0] : undefined} />
                     ))}
                   </BarChart>
@@ -291,8 +292,8 @@ export default function AnalysePage() {
                     tickFormatter={(v) => new Intl.NumberFormat("fr").format(v as number)} />
                   <Tooltip content={<MoneyTooltip lang={lang} />} />
                   <Legend />
-                  <Bar isAnimationActive={false} dataKey="ca" name={t("ca")} fill={SERIES.ca} radius={[4, 4, 0, 0]} />
-                  <Bar isAnimationActive={false} dataKey="profit" name={t("profit")} fill={SERIES.profit} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="ca" name={t("ca")} fill={SERIES.ca} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="profit" name={t("profit")} fill={SERIES.profit} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -308,7 +309,7 @@ export default function AnalysePage() {
                   <Tooltip content={<MoneyTooltip lang={lang} />} />
                   <Legend />
                   {sellers.map((s, i) => (
-                    <Bar isAnimationActive={false} key={s.id} dataKey={s.name} stackId="ca" fill={SELLER_HUES[i % SELLER_HUES.length]}
+                    <Bar key={s.id} dataKey={s.name} stackId="ca" fill={SELLER_HUES[i % SELLER_HUES.length]}
                       radius={i === sellers.length - 1 ? [4, 4, 0, 0] : undefined} />
                   ))}
                 </BarChart>
@@ -320,7 +321,7 @@ export default function AnalysePage() {
           <div className="card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
               <div>
-                <h2 className="font-bold">⚠️ {t("margin_alerts")}</h2>
+                <h2 className="font-medium">{t("margin_alerts")}</h2>
                 <p className="text-xs text-muted">{t("margin_alerts_hint")}</p>
               </div>
               <label className="flex items-center gap-2 text-sm">
@@ -366,7 +367,7 @@ export default function AnalysePage() {
           <div className="grid gap-5 lg:grid-cols-2">
             {/* D) Best-sellers */}
             <div className="card overflow-hidden">
-              <h2 className="border-b border-border px-4 py-3 font-bold">🏆 {t("best_sellers")}</h2>
+              <h2 className="border-b border-border px-4 py-3 font-medium">{t("best_sellers")}</h2>
               <table className="w-full text-sm">
                 <tbody className="divide-y divide-border">
                   {best.map((b, i) => (
@@ -383,7 +384,7 @@ export default function AnalysePage() {
 
             {/* D bis) Produits dormants */}
             <div className="card overflow-hidden">
-              <h2 className="border-b border-border px-4 py-3 font-bold">😴 {t("dormant_products")}</h2>
+              <h2 className="border-b border-border px-4 py-3 font-medium">{t("dormant_products")}</h2>
               <div className="max-h-[360px] overflow-y-auto">
                 <table className="w-full text-sm">
                   <tbody className="divide-y divide-border">
@@ -407,7 +408,7 @@ export default function AnalysePage() {
 function ChartCard({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="card p-4">
-      <h2 className="font-bold">{title}</h2>
+      <h2 className="font-medium">{title}</h2>
       {hint && <p className="mb-2 text-xs text-muted">{hint}</p>}
       <div className={hint ? "" : "mt-2"}>{children}</div>
     </div>

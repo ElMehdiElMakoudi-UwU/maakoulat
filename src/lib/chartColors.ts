@@ -1,13 +1,13 @@
 // Palette catégorielle validée (data-viz skill) — ordre fixe, CVD-safe.
 // On n'utilise que les 3 premiers slots (validés "all-pairs").
 export const SERIES = {
-  ca: "#2a78d6", // bleu — Chiffre d'affaires
-  profit: "#1baf7a", // aqua — Bénéfice
-  third: "#eb6834", // orange — 3e série éventuelle
+  ca: "#cc8200", // or du logo, foncé pour le contraste — Chiffre d'affaires
+  profit: "#3a74b8", // bleu — Bénéfice
+  third: "#1f9968", // vert — 3e série éventuelle
 };
 
 // Couleurs par vendeur (assignées dans l'ordre fixe, jamais recyclées)
-export const SELLER_HUES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"];
+export const SELLER_HUES = ["#cc8200", "#3a74b8", "#b8406a", "#3b9b7a"];
 
 // Statut (réservé — jamais réutilisé comme série)
 export const STATUS = {

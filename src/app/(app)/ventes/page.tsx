@@ -6,6 +6,9 @@ import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { fmtMoney, fmtNum, sellerSalePrice, today, ttc } from "@/lib/format";
 import type { Product, Seller } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 export default function VentesPageWrapper() {
   return (
@@ -177,7 +180,7 @@ function VentesPage() {
     const srcRows = (src as Row[]) ?? [];
     const dstRows = (dst as Row[]) ?? [];
     if (!srcRows.length) { setMsg(t("copy_empty")); return; }
-    if (dstRows.length && !confirm(t("move_confirm_merge").replace("{date}", moveDate))) return;
+    if (dstRows.length && !(await confirmDialog(t("move_confirm_merge").replace("{date}", moveDate)))) return;
     setBusy(true);
     const dstByProduct = new Map(dstRows.map((r) => [r.product_id, r]));
     const plain = srcRows.filter((r) => !dstByProduct.has(r.product_id));
@@ -199,7 +202,7 @@ function VentesPage() {
 
   async function deleteDay() {
     if (!sellerId) return;
-    if (!confirm(t("delete_day_confirm").replace("{seller}", seller?.name ?? "").replace("{date}", date))) return;
+    if (!(await confirmDialog(t("delete_day_confirm").replace("{seller}", seller?.name ?? "").replace("{date}", date)))) return;
     setBusy(true);
     const { error } = await supabase.from("sales").delete().eq("seller_id", sellerId).eq("sale_date", date);
     setBusy(false);
@@ -212,7 +215,7 @@ function VentesPage() {
   return (
     <div className="pb-28">
       <div className="mb-4">
-        <h1 className="text-2xl font-bold">{t("sales_entry_title")}</h1>
+        <h1 className="page-title">{t("sales_entry_title")}</h1>
         <p className="text-sm text-muted">{t("sales_hint")}</p>
       </div>
 
@@ -223,9 +226,7 @@ function VentesPage() {
           <div className="flex flex-wrap gap-1.5">
             {sellers.map((s) => (
               <button key={s.id} onClick={() => setSellerId(s.id)}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-                  sellerId === s.id ? "bg-primary text-primary-fg" : "border border-border bg-surface hover:bg-background"
-                }`}>
+                aria-pressed={sellerId === s.id} className="chip">
                 {s.name}
               </button>
             ))}
@@ -235,9 +236,9 @@ function VentesPage() {
           <label className="mb-1 block text-xs font-medium text-muted">{t("date")}</label>
           <div className="flex gap-1.5">
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
-              className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary" />
+              className="input w-auto" />
             <button onClick={() => setDate(today())}
-              className="rounded-lg border border-border bg-surface px-3 py-2 text-sm hover:bg-background">
+              className="btn btn-outline">
               {t("today_btn")}
             </button>
           </div>
@@ -246,34 +247,34 @@ function VentesPage() {
 
       {/* Barre d'outils */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-sm">
+        <div className="segmented">
           <button onClick={() => setOnlySold(false)}
-            className={`rounded-md px-3 py-1.5 font-medium ${!onlySold ? "bg-primary text-primary-fg" : "text-muted"}`}>
+            aria-pressed={!onlySold} className="segment">
             {t("filter_all")}
           </button>
           <button onClick={() => setOnlySold(true)}
-            className={`rounded-md px-3 py-1.5 font-medium ${onlySold ? "bg-primary text-primary-fg" : "text-muted"}`}>
+            aria-pressed={onlySold} className="segment">
             {t("filter_sold")} {soldCount > 0 && `(${soldCount})`}
           </button>
         </div>
         <button onClick={() => { setDupOpen((o) => !o); setDupDate(""); }}
-          className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-background">
-          📋 {t("duplicate_day")}
+          className="btn btn-outline btn-sm">
+          <Icon name="content_copy" /> {t("duplicate_day")}
         </button>
         {savedCount > 0 && (
           <>
             <button onClick={() => { setMoveOpen((o) => !o); setMoveDate(""); }} disabled={busy}
-              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50">
-              📅 {t("move_day")}
+              className="btn btn-outline btn-sm">
+              <Icon name="calendar_month" /> {t("move_day")}
             </button>
             <button onClick={deleteDay} disabled={busy}
-              className="rounded-lg border border-danger/40 bg-surface px-3 py-1.5 text-sm text-danger hover:bg-danger/10 disabled:opacity-50">
-              🗑 {t("delete_day")}
+              className="btn btn-outline btn-sm text-danger">
+              <Icon name="delete" /> {t("delete_day")}
             </button>
           </>
         )}
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")}
-          className="ms-auto w-40 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm outline-none focus:border-primary sm:w-56" />
+          className="ms-auto w-40 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm outline-none focus:border-focus sm:w-56" />
       </div>
 
       {dupOpen && (
@@ -282,7 +283,7 @@ function VentesPage() {
           <input type="date" value={dupDate} onChange={(e) => setDupDate(e.target.value)}
             className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm" />
           <button onClick={copyFrom} disabled={!dupDate}
-            className="rounded-lg bg-primary px-4 py-1.5 text-sm font-semibold text-primary-fg disabled:opacity-50">
+            className="btn btn-primary btn-sm">
             {t("copy")}
           </button>
         </div>
@@ -294,7 +295,7 @@ function VentesPage() {
           <input type="date" value={moveDate} onChange={(e) => setMoveDate(e.target.value)}
             className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm" />
           <button onClick={moveDay} disabled={!moveDate || busy}
-            className="rounded-lg bg-primary px-4 py-1.5 text-sm font-semibold text-primary-fg disabled:opacity-50">
+            className="btn btn-primary btn-sm">
             {t("move")}
           </button>
         </div>
@@ -303,18 +304,18 @@ function VentesPage() {
       {msg && <p className="mb-3 rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">{msg}</p>}
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <div className="space-y-5">
           {grouped.map(([cat, items]) => (
             <div key={cat} className="card overflow-hidden">
-              <div className="border-b border-border bg-background px-4 py-2 text-sm font-bold text-primary">{cat}</div>
+              <div className="border-b border-border bg-background px-4 py-2 text-sm font-bold">{cat}</div>
               <div className="divide-y divide-border">
                 {items.map((p) => {
                   const q = parseFloat(qty[p.id] || "0") || 0;
                   const price = sellerSalePrice(p, seller?.kind ?? "retail");
                   return (
-                    <div key={p.id} className={`flex items-center gap-2 px-3 py-2.5 ${q > 0 ? "bg-primary/5" : ""}`}>
+                    <div key={p.id} className={`flex items-center gap-2 px-3 py-2.5 ${q > 0 ? "bg-primary-container/30" : ""}`}>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-medium">{p.name}</div>
                         <div className="text-xs text-muted">
@@ -324,7 +325,7 @@ function VentesPage() {
                       </div>
                       <div className="flex items-center gap-1.5">
                         <button onClick={() => bump(p.id, -1)} disabled={q <= 0}
-                          className="h-10 w-10 rounded-lg border border-border bg-surface text-xl font-bold text-muted hover:bg-background disabled:opacity-40">
+                          aria-label="−1" className="icon-btn h-10 w-10 border border-border text-xl text-muted">
                           −
                         </button>
                         <input type="number" inputMode="decimal" min={0} value={qty[p.id] ?? ""}
@@ -335,11 +336,11 @@ function VentesPage() {
                             return copy;
                           })}
                           placeholder="0"
-                          className={`w-16 rounded-lg border py-2 text-center outline-none focus:border-primary ${
-                            q > 0 ? "border-primary font-semibold" : "border-border bg-surface"
+                          className={`w-16 rounded-lg border py-2 text-center outline-none focus:border-focus ${
+                            q > 0 ? "border-gold font-semibold" : "border-border bg-surface"
                           }`} />
                         <button onClick={() => bump(p.id, 1)}
-                          className="h-10 w-10 rounded-lg bg-primary text-xl font-bold text-primary-fg hover:opacity-90">
+                          aria-label="+1" className="icon-btn h-10 w-10 bg-primary-container text-xl text-on-primary-container">
                           +
                         </button>
                       </div>
@@ -354,11 +355,11 @@ function VentesPage() {
       )}
 
       {/* Barre de total fixe */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 backdrop-blur md:ms-60">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface md:ms-64">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 p-3 md:px-6">
           <div>
             <div className="text-xs text-muted">{t("ca")}</div>
-            <div className="text-lg font-bold text-primary">{fmtMoney(totals.ca, lang)}</div>
+            <div className="text-lg font-bold">{fmtMoney(totals.ca, lang)}</div>
           </div>
           <div>
             <div className="text-xs text-muted">{t("profit")}</div>
@@ -369,7 +370,7 @@ function VentesPage() {
             <div className="text-lg font-semibold">{fmtNum(totals.items, lang)}</div>
           </div>
           <button onClick={save} disabled={saving}
-            className="ms-auto rounded-lg bg-primary px-6 py-2.5 font-semibold text-primary-fg transition hover:opacity-90 disabled:opacity-60">
+            className="btn btn-primary ms-auto">
             {saving ? t("saving") : savedAt ? t("saved") : t("save")}
           </button>
         </div>

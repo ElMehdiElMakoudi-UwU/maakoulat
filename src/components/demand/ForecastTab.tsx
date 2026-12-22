@@ -89,12 +89,12 @@ export default function ForecastTab({ state, model }: { state: DemandState; mode
   return (
     <div className="space-y-4">
       {!model.dataRange && (
-        <p className="rounded-lg bg-primary/10 px-4 py-3 text-sm text-primary">{t("dm_no_data")}</p>
+        <p className="rounded-lg bg-primary-container px-4 py-3 text-sm text-on-primary-container">{t("dm_no_data")}</p>
       )}
 
       {/* Saisons à venir */}
       <div className="card p-4">
-        <h2 className="mb-2 font-semibold">{t("dm_upcoming")}</h2>
+        <h2 className="mb-2 font-medium">{t("dm_upcoming")}</h2>
         {upcoming.length === 0 ? (
           <p className="text-sm text-muted">{t("dm_none_upcoming")}</p>
         ) : (
@@ -170,7 +170,7 @@ export default function ForecastTab({ state, model }: { state: DemandState; mode
             <input type="checkbox" checked={hideZero} onChange={(e) => setHideZero(e.target.checked)} />
             {t("dm_hide_zero")}
           </label>
-          <button onClick={exportCsv} className="rounded-lg border border-border bg-surface px-3 py-1.5 font-semibold">
+          <button onClick={exportCsv} className="btn btn-outline btn-sm">
             {t("dm_export")}
           </button>
         </div>

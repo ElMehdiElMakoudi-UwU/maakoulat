@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { useI18n } from "@/lib/i18n";
+import Icon from "@/components/Icon";
 import type { Theme } from "@/lib/theme";
 
 // Le thème vit dans la classe .dark de <html> (posée avant l'affichage par THEME_INIT_SCRIPT).
@@ -56,9 +57,9 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
       onClick={toggle}
       title={label}
       aria-label={label}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-sm text-muted transition hover:text-foreground ${className}`}
+      className={`icon-btn text-muted ${className}`}
     >
-      {theme === "dark" ? "☀️" : "🌙"}
+      <Icon name={theme === "dark" ? "light_mode" : "dark_mode"} />
     </button>
   );
 }

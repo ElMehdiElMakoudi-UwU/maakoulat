@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { fmtMoney, fmtNum, today } from "@/lib/format";
 import type { InventoryCount, Product } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 type Filter = "all" | "counted" | "not_counted";
 type PastCount = { date: string; value: number; lines: number };
@@ -169,8 +172,12 @@ export default function InventairePage() {
     loadPast();
   }
 
+  async function goToDate(next: string) {
+    if (next && (!dirty || (await confirmDialog(`${t("stock_unsaved")} — OK ?`)))) setDate(next);
+  }
+
   async function removeCount() {
-    if (!confirm(t("confirm_delete"))) return;
+    if (!(await confirmDialog(t("confirm_delete")))) return;
     await supabase.from("inventory_counts").delete().eq("count_date", date);
     setQty({});
     setSavedCost({});
@@ -188,12 +195,12 @@ export default function InventairePage() {
     <div className="pb-28">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("stock_title")}</h1>
+          <h1 className="page-title">{t("stock_title")}</h1>
           <p className="text-sm text-muted">{t("stock_hint")}</p>
         </div>
         <button onClick={() => window.print()}
-          className="no-print rounded-lg border border-border bg-surface px-3 py-2 text-sm hover:bg-background">
-          🖨️ {t("stock_print")}
+          className="btn btn-outline no-print">
+          <Icon name="print" /> {t("stock_print")}
         </button>
       </div>
 
@@ -203,12 +210,10 @@ export default function InventairePage() {
           <label className="mb-1 block text-xs font-medium text-muted">{t("stock_date")}</label>
           <div className="flex gap-1.5">
             <input type="date" value={date}
-              onChange={(e) => {
-                if (e.target.value && (!dirty || confirm(t("stock_unsaved") + " — OK ?"))) setDate(e.target.value);
-              }}
-              className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary" />
-            <button onClick={() => (!dirty || confirm(t("stock_unsaved") + " — OK ?")) && setDate(today())}
-              className="no-print rounded-lg border border-border bg-surface px-3 py-2 text-sm hover:bg-background">
+              onChange={(e) => goToDate(e.target.value)}
+              className="input min-w-0 flex-1" />
+            <button onClick={() => goToDate(today())}
+              className="btn btn-outline no-print">
               {t("today_btn")}
             </button>
           </div>
@@ -224,10 +229,8 @@ export default function InventairePage() {
             <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
               {past.map((c) => (
                 <button key={c.date}
-                  onClick={() => (!dirty || confirm(t("stock_unsaved") + " — OK ?")) && setDate(c.date)}
-                  className={`rounded-lg px-3 py-1.5 text-start text-sm transition ${
-                    c.date === date ? "bg-primary text-primary-fg" : "border border-border bg-surface hover:bg-background"
-                  }`}>
+                  onClick={() => goToDate(c.date)}
+                  aria-pressed={c.date === date} className="chip">
                   <div className="font-medium">{fmtDate(c.date)}</div>
                   <div className={`text-xs ${c.date === date ? "opacity-80" : "text-muted"}`}>
                     {fmtMoney(c.value, lang)} · {c.lines}
@@ -241,10 +244,10 @@ export default function InventairePage() {
 
       {/* Barre d'outils */}
       <div className="no-print mb-3 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-sm">
+        <div className="segmented">
           {(["all", "counted", "not_counted"] as Filter[]).map((f) => (
             <button key={f} onClick={() => setFilter(f)}
-              className={`rounded-md px-3 py-1.5 font-medium ${filter === f ? "bg-primary text-primary-fg" : "text-muted"}`}>
+              aria-pressed={filter === f} className="segment">
               {f === "all" ? t("filter_all") : f === "counted" ? t("stock_counted") : t("stock_not_counted")}
               {f === "counted" && totals.counted > 0 && ` (${totals.counted})`}
               {f === "not_counted" && ` (${products.length - totals.counted})`}
@@ -253,18 +256,18 @@ export default function InventairePage() {
         </div>
         {past.some((c) => c.date !== date) && (
           <button onClick={() => { setCopyOpen((o) => !o); setCopyDate(""); }}
-            className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-background">
-            📋 {t("stock_start_from")}
+            className="btn btn-outline btn-sm">
+            <Icon name="content_copy" /> {t("stock_start_from")}
           </button>
         )}
         {hasSaved && (
           <button onClick={removeCount}
-            className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-danger hover:bg-background">
-            ✕ {t("stock_delete")}
+            className="btn btn-outline btn-sm text-danger">
+            <Icon name="delete" /> {t("stock_delete")}
           </button>
         )}
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")}
-          className="ms-auto w-40 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm outline-none focus:border-primary sm:w-56" />
+          className="ms-auto w-40 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm outline-none focus:border-focus sm:w-56" />
       </div>
 
       {copyOpen && (
@@ -278,7 +281,7 @@ export default function InventairePage() {
             ))}
           </select>
           <button onClick={copyFrom} disabled={!copyDate}
-            className="rounded-lg bg-primary px-4 py-1.5 text-sm font-semibold text-primary-fg disabled:opacity-50">
+            className="btn btn-primary btn-sm">
             {t("copy")}
           </button>
         </div>
@@ -287,13 +290,13 @@ export default function InventairePage() {
       {msg && <p className="mb-3 rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">{msg}</p>}
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <div className="space-y-5">
           {grouped.map(([cat, items]) => (
             <div key={cat} className="card overflow-hidden">
               <div className="flex items-center justify-between border-b border-border bg-background px-4 py-2 text-sm font-bold">
-                <span className="text-primary">{cat}</span>
+                <span >{cat}</span>
                 {(totals.byCat.get(cat) ?? 0) > 0 && <span>{fmtMoney(totals.byCat.get(cat)!, lang)}</span>}
               </div>
               <div className="divide-y divide-border">
@@ -303,7 +306,7 @@ export default function InventairePage() {
                   const frozen = savedCost[p.id] !== undefined && savedCost[p.id] !== Number(p.purchase_price);
                   const value = (parseFloat(qty[p.id]) || 0) * cost;
                   return (
-                    <div key={p.id} className={`flex items-center gap-3 px-3 py-2.5 ${counted ? "bg-primary/5" : ""}`}>
+                    <div key={p.id} className={`flex items-center gap-3 px-3 py-2.5 ${counted ? "bg-primary-container/30" : ""}`}>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-medium">{p.name}</div>
                         <div className="text-xs text-muted">
@@ -320,8 +323,8 @@ export default function InventairePage() {
                       <input type="number" inputMode="decimal" min={0} step="any" value={qty[p.id] ?? ""}
                         onChange={(e) => setQuantity(p.id, e.target.value)}
                         placeholder="—"
-                        className={`w-24 rounded-lg border py-2 text-center outline-none focus:border-primary ${
-                          counted ? "border-primary font-semibold" : "border-border bg-surface"
+                        className={`w-24 rounded-lg border py-2 text-center outline-none focus:border-focus ${
+                          counted ? "border-gold font-semibold" : "border-border bg-surface"
                         }`} />
                       <div className="w-24 text-end text-sm font-semibold sm:w-28">
                         {counted ? fmtMoney(value, lang) : <span className="text-muted">—</span>}
@@ -337,11 +340,11 @@ export default function InventairePage() {
       )}
 
       {/* Barre de total fixe */}
-      <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 backdrop-blur md:ms-60">
+      <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface md:ms-64">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 p-3 md:px-6">
           <div>
             <div className="text-xs text-muted">{t("stock_total_value")}</div>
-            <div className="text-lg font-bold text-primary">{fmtMoney(totals.value, lang)}</div>
+            <div className="text-lg font-bold">{fmtMoney(totals.value, lang)}</div>
           </div>
           <div>
             <div className="text-xs text-muted">{t("stock_products_counted")}</div>
@@ -351,7 +354,7 @@ export default function InventairePage() {
           </div>
           {dirty && <span className="text-xs text-accent">● {t("stock_unsaved")}</span>}
           <button onClick={save} disabled={saving}
-            className="ms-auto rounded-lg bg-primary px-6 py-2.5 font-semibold text-primary-fg transition hover:opacity-90 disabled:opacity-60">
+            className="btn btn-primary ms-auto">
             {saving ? t("saving") : savedAt ? t("saved") : t("save")}
           </button>
         </div>

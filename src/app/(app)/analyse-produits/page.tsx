@@ -33,22 +33,24 @@ import {
 import type { Seller, Supplier } from "@/lib/types";
 import { buildCategoryReport } from "@/lib/categoryInsights";
 import CategoryAnalysis from "@/components/CategoryAnalysis";
+import Icon, { type IconName } from "@/components/Icon";
+import Loading from "@/components/Loading";
 
 type SortKey = "profit90" | "lastMonth" | "margin" | "trend" | "name";
 
 const QUADRANTS: Quadrant[] = ["star", "traffic", "potential", "review", "dormant"];
 const QUADRANT_COLOR: Record<Quadrant, string> = {
   star: "bg-success/15 text-success",
-  traffic: "bg-primary/10 text-primary",
+  traffic: "bg-primary-container text-on-primary-container",
   potential: "bg-accent/15 text-accent",
   review: "bg-background text-muted",
   dormant: "bg-danger/10 text-danger",
 };
-const TONE: Record<Insight["tone"], { icon: string; color: string }> = {
-  good: { icon: "✅", color: STATUS.good },
-  warn: { icon: "⚠️", color: STATUS.warning },
-  bad: { icon: "⛔", color: STATUS.critical },
-  info: { icon: "💡", color: INK.secondary },
+const TONE: Record<Insight["tone"], { icon: IconName; color: string }> = {
+  good: { icon: "check_circle", color: STATUS.good },
+  warn: { icon: "warning", color: STATUS.warning },
+  bad: { icon: "error", color: STATUS.critical },
+  info: { icon: "lightbulb", color: INK.secondary },
 };
 
 function fmtDate(d: string, lang: Lang) {
@@ -80,7 +82,7 @@ function Trend({ value, lang }: { value: number | null; lang: Lang }) {
   const color = Math.abs(value) < 0.05 ? INK.secondary : value > 0 ? STATUS.good : STATUS.critical;
   return (
     <span className="font-semibold tabular-nums" style={{ color }} dir="ltr">
-      {value > 0 ? "▲" : value < 0 ? "▼" : ""} {fmtPct(Math.abs(value), lang)}
+      {value !== 0 && <Icon name={value > 0 ? "trending_up" : "trending_down"} />} {fmtPct(Math.abs(value), lang)}
     </span>
   );
 }
@@ -145,7 +147,7 @@ export default function ProductAnalysisPage() {
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("pa_title")}</h1>
+          <h1 className="page-title">{t("pa_title")}</h1>
           <p className="text-sm text-muted">{t("pa_subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -177,10 +179,10 @@ export default function ProductAnalysisPage() {
       </div>
 
       {!analysis && (
-        <div className="mb-4 inline-flex rounded-lg border border-border bg-surface p-1 text-sm">
+        <div className="segmented mb-4">
           {(["products", "categories"] as const).map((v) => (
             <button key={v} onClick={() => setView(v)}
-              className={`rounded-md px-4 py-1.5 font-medium transition ${view === v ? "bg-primary text-white" : "text-muted hover:text-foreground"}`}>
+              aria-pressed={view === v} className="segment">
               {t(v === "products" ? "ca_tab_products" : "ca_tab_categories")}
             </button>
           ))}
@@ -190,7 +192,7 @@ export default function ProductAnalysisPage() {
       {error ? (
         <p className="rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>
       ) : !base || !model ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : analysis ? (
         <ProductDetail a={analysis} supplier={suppliers[analysis.summary.product.supplier_id ?? ""]} floor={marginFloor}
           onBack={() => setSelected(null)} onOpen={setSelected} />
@@ -249,7 +251,7 @@ function ProductList({ base, onOpen }: { base: SalesBase; onOpen: (id: string) =
           <button
             key={q}
             onClick={() => setQuadrant(quadrant === q ? "all" : q)}
-            className={`card p-3 text-start transition ${quadrant === q ? "ring-2 ring-primary" : "hover:border-primary"}`}
+            className={`card p-3 text-start transition ${quadrant === q ? "ring-2 ring-gold" : ""}`}
           >
             <div className="flex items-center justify-between">
               <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${QUADRANT_COLOR[q]}`}>{t(`pa_q_${q}`)}</span>
@@ -366,8 +368,8 @@ function ProductDetail({
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <button onClick={onBack} className="mb-2 text-sm text-primary hover:underline">← {t("pa_back")}</button>
-          <h2 className="text-xl font-bold">{p.name}</h2>
+          <button onClick={onBack} className="btn btn-text btn-sm mb-2"><Icon name="arrow_back" className="rtl:rotate-180" /> {t("pa_back")}</button>
+          <h2 className="text-xl font-medium">{p.name}</h2>
           <p className="text-sm text-muted">
             {[p.name_fr, p.category, p.unit, supplier].filter(Boolean).join(" · ")}
           </p>
@@ -406,14 +408,14 @@ function ProductDetail({
 
       {/* Suggestions */}
       <div className="card p-4">
-        <h3 className="mb-3 font-bold">🧠 {t("pa_insights")}</h3>
+        <h3 className="mb-3 font-medium">{t("pa_insights")}</h3>
         {a.insights.length === 0 ? (
           <p className="text-sm text-muted">{t("pa_no_insight")}</p>
         ) : (
           <ul className="space-y-2 text-sm">
             {a.insights.map((ins, i) => (
               <li key={i} className="flex gap-2">
-                <span>{TONE[ins.tone].icon}</span>
+                <span style={{ color: TONE[ins.tone].color }}><Icon name={TONE[ins.tone].icon} className="mt-0.5" /></span>
                 <span style={{ color: ins.tone === "info" ? undefined : TONE[ins.tone].color }}>
                   {fill(t(ins.key), {
                     ...ins.vars,
@@ -433,7 +435,7 @@ function ProductDetail({
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="card p-4">
-          <h3 className="font-bold">{t("pa_monthly")}</h3>
+          <h3 className="font-medium">{t("pa_monthly")}</h3>
           <p className="mb-2 text-xs text-muted">{t("pa_monthly_hint")}</p>
           <div dir="ltr">
             <ResponsiveContainer width="100%" height={260}>
@@ -453,7 +455,7 @@ function ProductDetail({
         </div>
 
         <div className="card p-4">
-          <h3 className="font-bold">{t("pa_weekdays")}</h3>
+          <h3 className="font-medium">{t("pa_weekdays")}</h3>
           <p className="mb-2 text-xs text-muted">{t("pa_weekdays_hint")}</p>
           <div dir="ltr">
             <ResponsiveContainer width="100%" height={260}>
@@ -528,7 +530,7 @@ function PromoCard({ a, floor }: { a: ProductAnalysis; floor: number }) {
 
   return (
     <div className="card p-4">
-      <h3 className="font-bold">🏷️ {t("pa_promo")}</h3>
+      <h3 className="font-medium">{t("pa_promo")}</h3>
       <div className="mt-3 rounded-lg bg-background p-3">
         {rec ? (
           <>
@@ -539,7 +541,7 @@ function PromoCard({ a, floor }: { a: ProductAnalysis; floor: number }) {
               </span>
             </div>
             <p className="mt-1 text-sm">{t(`pa_reason_${promo.reason}`)}</p>
-            {when && <p className="mt-1 text-sm">📅 {when}</p>}
+            {when && <p className="mt-1 text-sm"><Icon name="calendar_month" /> {when}</p>}
             <p className="mt-1 text-xs text-muted">
               {fill(t("pa_promo_need"), {
                 pct: Number.isFinite(rec.breakEvenUplift) ? Math.round((rec.breakEvenUplift - 1) * 100) : "∞",
@@ -550,12 +552,12 @@ function PromoCard({ a, floor }: { a: ProductAnalysis; floor: number }) {
           <>
             <div className="text-lg font-bold">{t("pa_promo_none")}</div>
             <p className="mt-1 text-sm">{t(`pa_reason_${promo.reason}`)}</p>
-            {when && <p className="mt-1 text-sm">📅 {when}</p>}
+            {when && <p className="mt-1 text-sm"><Icon name="calendar_month" /> {when}</p>}
           </>
         )}
         {a.bundle && (
           <p className="mt-2 border-t border-border pt-2 text-sm">
-            🎁 {fill(t("pa_bundle"), {
+            <Icon name="sell" /> {fill(t("pa_bundle"), {
               name: a.bundle.with.name,
               pct: Math.round(a.bundle.discount * 100),
               price: fmtMoney(a.bundle.priceTTC, lang),
@@ -565,7 +567,7 @@ function PromoCard({ a, floor }: { a: ProductAnalysis; floor: number }) {
         )}
         {a.priceAdvice && (
           <p className="mt-2 border-t border-border pt-2 text-sm">
-            💰 {fill(t(`pa_price_${a.priceAdvice.kind}`), {
+            <Icon name="payments" /> {fill(t(`pa_price_${a.priceAdvice.kind}`), {
               price: fmtMoney(ttc(a.priceAdvice.newPriceHT, p.vat_rate), lang),
               pct: Math.round(a.priceAdvice.pct * 100),
               gain: fmtMoney(a.priceAdvice.extraProfit30, lang),
@@ -587,7 +589,7 @@ function PromoCard({ a, floor }: { a: ProductAnalysis; floor: number }) {
           </thead>
           <tbody className="divide-y divide-border">
             {promo.scenarios.map((x) => (
-              <tr key={x.discount} className={!x.allowed ? "opacity-40" : x.discount === promo.discount ? "bg-primary/5 font-semibold" : ""}>
+              <tr key={x.discount} className={!x.allowed ? "opacity-40" : x.discount === promo.discount ? "bg-primary-container/30 font-semibold" : ""}>
                 <td className="px-2 py-1.5">−{Math.round(x.discount * 100)}%</td>
                 <td className="px-2 py-1.5 text-end tabular-nums">{fmtMoney(x.priceTTC, lang)}</td>
                 <td className="px-2 py-1.5 text-end tabular-nums" style={{ color: x.marginRate < floor ? STATUS.critical : undefined }}>
@@ -622,7 +624,7 @@ function PotentialCard({ a }: { a: ProductAnalysis }) {
   const f = a.forecast30;
   return (
     <div className="card p-4">
-      <h3 className="font-bold">🔮 {t("pa_potential")}</h3>
+      <h3 className="font-medium">{t("pa_potential")}</h3>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="rounded-lg bg-background p-3">
           <div className="text-xs text-muted">{t("pa_forecast_30")}</div>
@@ -667,7 +669,7 @@ function AssociationsCard({ a, onOpen }: { a: ProductAnalysis; onOpen: (id: stri
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="card overflow-hidden">
         <div className="border-b border-border px-4 py-3">
-          <h3 className="font-bold">🤝 {t("pa_complements")}</h3>
+          <h3 className="font-medium">{t("pa_complements")}</h3>
           <p className="text-xs text-muted">{t("pa_complements_hint")}</p>
         </div>
         <table className="w-full text-sm">
@@ -693,7 +695,7 @@ function AssociationsCard({ a, onOpen }: { a: ProductAnalysis; onOpen: (id: stri
 
       <div className="card overflow-hidden">
         <div className="border-b border-border px-4 py-3">
-          <h3 className="font-bold">⬆️ {t("pa_upsells")}</h3>
+          <h3 className="font-medium">{t("pa_upsells")}</h3>
           <p className="text-xs text-muted">{t("pa_upsells_hint")}</p>
         </div>
         <table className="w-full text-sm">

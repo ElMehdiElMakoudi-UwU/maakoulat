@@ -13,6 +13,9 @@ import {
 } from "@/lib/chequePlanner";
 import { upcomingEcheances, type LoanEcheance } from "@/lib/loans";
 import type { BankLoan, Seller, Supplier, SupplierCheque, SupplierPayment } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 const HISTORY_MONTHS = 3; // mois complets utilisés pour le CA/J
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]; // lundi → dimanche
@@ -277,23 +280,23 @@ export default function ChequesPage() {
   }
 
   async function cancelCheque(c: SupplierCheque) {
-    if (!confirm(t("chq_confirm_cancel"))) return;
+    if (!(await confirmDialog(t("chq_confirm_cancel")))) return;
     await supabase.from("supplier_cheques").update({ status: "cancelled" }).eq("id", c.id);
     await loadCheques();
   }
 
   async function deleteCheque(c: SupplierCheque) {
-    if (!confirm(t("confirm_delete"))) return;
+    if (!(await confirmDialog(t("confirm_delete")))) return;
     await supabase.from("supplier_cheques").delete().eq("id", c.id);
     await loadCheques();
   }
 
-  if (loading) return <p className="p-8 text-center text-muted">{t("loading")}</p>;
+  if (loading) return <Loading />;
 
   if (missingTable) {
     return (
       <div>
-        <h1 className="mb-4 text-2xl font-bold">{t("chq_title")}</h1>
+        <h1 className="page-title mb-4">{t("chq_title")}</h1>
         <div className="rounded-xl border border-accent/40 bg-accent/5 px-4 py-3 text-sm">{t("chq_missing_table")}</div>
       </div>
     );
@@ -306,7 +309,7 @@ export default function ChequesPage() {
   return (
     <div>
       <div className="mb-5">
-        <h1 className="text-2xl font-bold">{t("chq_title")}</h1>
+        <h1 className="page-title">{t("chq_title")}</h1>
         <p className="text-sm text-muted">{t("chq_subtitle")}</p>
       </div>
 
@@ -330,7 +333,7 @@ export default function ChequesPage() {
       <div className="mb-5 grid gap-5 lg:grid-cols-2">
         {/* Planifier un chèque */}
         <div className="card p-4">
-          <h2 className="mb-3 font-bold">{t("chq_plan_title")}</h2>
+          <h2 className="mb-3 font-medium">{t("chq_plan_title")}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className="mb-1 block text-sm font-medium">{t("supplier")}</label>
@@ -353,11 +356,11 @@ export default function ChequesPage() {
 
           {amount > 0 && (
             suggestion ? (
-              <div className="mt-4 rounded-xl border border-primary/40 bg-primary/5 p-4">
+              <div className="mt-4 rounded-xl border border-gold bg-primary-container/30 p-4">
                 <div className="text-xs font-medium text-muted">{t("chq_suggested")}</div>
-                <div className="text-2xl font-bold text-primary"><bdi dir="ltr">{fmtDate(suggestion.date)}</bdi></div>
+                <div className="text-2xl font-bold"><bdi dir="ltr">{fmtDate(suggestion.date)}</bdi></div>
                 <ul className="mt-2 space-y-1 text-sm">
-                  {suggestion.squeezed && <li className="text-success">✓ {t("chq_squeezed")}</li>}
+                  {suggestion.squeezed && <li className="text-success"><Icon name="check" /> {t("chq_squeezed")}</li>}
                   {suggestion.manual && (
                     <li className="text-muted">
                       {t("chq_manual_method")}: <bdi dir="ltr">{fmtDate(suggestion.manual)}</bdi>
@@ -386,7 +389,7 @@ export default function ChequesPage() {
                 onChange={(e) => setForm({ ...form, date: e.target.value })} />
               {chosenCheck && !chosenCheck.ok && (
                 <p className="mt-1 text-xs text-danger">
-                  ⚠ {t("chq_short_warning")} {fmtMoney(buffer - chosenCheck.worst, lang)}
+                  <Icon name="warning" /> {t("chq_short_warning")} {fmtMoney(buffer - chosenCheck.worst, lang)}
                 </p>
               )}
             </div>
@@ -402,7 +405,7 @@ export default function ChequesPage() {
           <button
             onClick={addCheque}
             disabled={!form.supplier_id || !amount || !chosenDate}
-            className="mt-4 w-full rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50"
+            className="btn btn-primary mt-4 w-full"
           >
             {t("chq_add")}
           </button>
@@ -410,7 +413,7 @@ export default function ChequesPage() {
 
         {/* Encaissements journaliers */}
         <div className="card p-4">
-          <h2 className="font-bold">{t("chq_collections_title")}</h2>
+          <h2 className="font-medium">{t("chq_collections_title")}</h2>
           <p className="mb-3 text-xs text-muted">{t("chq_collections_hint")}</p>
           <table className="w-full text-sm">
             <thead>
@@ -486,7 +489,7 @@ export default function ChequesPage() {
             <span className="text-sm">
               {t("chq_daily_in")}: <span className="font-bold text-success">{fmtMoney(dailyRate, lang)}</span>
             </span>
-            <button onClick={() => saveSettings()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
+            <button onClick={() => saveSettings()} className="btn btn-primary">
               {settingsSaved ? t("saved") : t("save_settings")}
             </button>
           </div>
@@ -496,13 +499,13 @@ export default function ChequesPage() {
       {/* Échéances de crédit prises en compte */}
       {loansInHorizon.length > 0 && (
         <div className="mb-3 rounded-xl border border-accent/40 bg-accent/5 px-4 py-3 text-sm">
-          <span className="font-semibold">🏧 {t("chq_loans_included")}</span>
+          <span className="font-semibold"><Icon name="account_balance" /> {t("chq_loans_included")}</span>
           <span className="text-muted">
             {" "}· {loansInHorizon.length} × · {fmtMoney(loansInHorizon.reduce((a, e) => a + e.amount, 0), lang)} {t("chq_loans_until_last")}
           </span>
           {loanRisks.length > 0 && (
             <div className="mt-1 font-semibold text-danger">
-              ⚠ {loanRisks.length} {t("chq_loan_risk_banner")} · <bdi dir="ltr">{fmtDate(loanRisks[0].date)}</bdi>
+              <Icon name="warning" /> {loanRisks.length} {t("chq_loan_risk_banner")} · <bdi dir="ltr">{fmtDate(loanRisks[0].date)}</bdi>
             </div>
           )}
         </div>
@@ -511,23 +514,23 @@ export default function ChequesPage() {
       {/* Alerte calendrier */}
       {atRisk.length > 0 ? (
         <div className="mb-5 rounded-xl border border-danger/40 bg-danger/5 px-4 py-3 text-sm">
-          <span className="font-semibold text-danger">⚠ {atRisk.length} {t("chq_risk_banner")}</span>
+          <span className="font-semibold text-danger"><Icon name="warning" /> {atRisk.length} {t("chq_risk_banner")}</span>
           <span className="text-muted"> · {t("chq_first_risk")} <bdi dir="ltr">{fmtDate(atRisk[0].due_date < todayStr ? todayStr : atRisk[0].due_date)}</bdi></span>
         </div>
       ) : pending.length > 0 ? (
         <div className="mb-5 rounded-xl border border-success/40 bg-success/5 px-4 py-3 text-sm font-semibold text-success">
-          ✓ {t("chq_all_covered")}
+          <Icon name="check" /> {t("chq_all_covered")}
         </div>
       ) : null}
 
       {/* Calendrier */}
       <div className="card mb-5 p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="font-bold">{t("chq_calendar")}</h2>
+          <h2 className="font-medium">{t("chq_calendar")}</h2>
           <div className="flex items-center gap-1">
-            <button onClick={() => setCalMonth(shiftMonth(calMonth, -1))} className="rounded-lg border border-border px-2.5 py-1 text-sm">‹</button>
+            <button onClick={() => setCalMonth(shiftMonth(calMonth, -1))} className="btn btn-outline btn-sm">‹</button>
             <span className="min-w-36 text-center text-sm font-medium capitalize">{monthLabel(calMonth, lang)}</span>
-            <button onClick={() => setCalMonth(shiftMonth(calMonth, 1))} className="rounded-lg border border-border px-2.5 py-1 text-sm">›</button>
+            <button onClick={() => setCalMonth(shiftMonth(calMonth, 1))} className="btn btn-outline btn-sm">›</button>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -546,10 +549,10 @@ export default function ChequesPage() {
                 <div
                   key={cell.date}
                   className={`min-h-20 rounded-lg border p-1.5 ${
-                    isSuggested ? "border-2 border-dashed border-primary bg-primary/5"
+                    isSuggested ? "border-2 border-dashed border-gold bg-primary-container/30"
                     : risky ? "border-danger/50 bg-danger/5"
                     : cell.rest ? "border-border bg-background/60" : "border-border"
-                  } ${cell.date === todayStr ? "ring-1 ring-primary" : ""}`}
+                  } ${cell.date === todayStr ? "ring-1 ring-gold" : ""}`}
                 >
                   <div className="flex items-center justify-between">
                     <span className={`font-semibold ${cell.date < todayStr ? "text-muted" : ""}`}>{Number(cell.date.slice(8))}</span>
@@ -560,7 +563,7 @@ export default function ChequesPage() {
                     )}
                   </div>
                   {list.map((c) => (
-                    <div key={c.id} className="mt-1 truncate rounded bg-primary/10 px-1 py-0.5" title={supplierName.get(c.supplier_id) ?? ""}>
+                    <div key={c.id} className="mt-1 truncate rounded bg-primary-container px-1 py-0.5" title={supplierName.get(c.supplier_id) ?? ""}>
                       <span className="font-medium">{new Intl.NumberFormat("fr").format(Number(c.amount))}</span>{" "}
                       <span className="text-muted">{supplierName.get(c.supplier_id) ?? "—"}</span>
                     </div>
@@ -569,11 +572,11 @@ export default function ChequesPage() {
                     <div key={`${e.loanId}-${e.n}`} className="mt-1 truncate rounded bg-accent/15 px-1 py-0.5"
                       title={`${t("chq_loan_tag")} · ${loanName.get(e.loanId) ?? ""} (${e.n})`}>
                       <span className="font-medium">{new Intl.NumberFormat("fr").format(e.amount)}</span>{" "}
-                      <span className="text-muted">🏧 {loanName.get(e.loanId) ?? t("chq_loan_tag")}</span>
+                      <span className="text-muted"><Icon name="account_balance" /> {loanName.get(e.loanId) ?? t("chq_loan_tag")}</span>
                     </div>
                   ))}
                   {isSuggested && (
-                    <div className="mt-1 truncate rounded border border-dashed border-primary px-1 py-0.5 text-primary">
+                    <div className="mt-1 truncate rounded border border-dashed border-gold px-1 py-0.5">
                       + {new Intl.NumberFormat("fr").format(amount)}
                     </div>
                   )}
@@ -588,7 +591,7 @@ export default function ChequesPage() {
       {/* Liste des chèques */}
       <div className="card overflow-x-auto">
         <div className="flex items-center justify-between px-4 pt-4">
-          <h2 className="font-bold">{t("chq_list")}</h2>
+          <h2 className="font-medium">{t("chq_list")}</h2>
           <label className="flex items-center gap-2 text-sm text-muted">
             <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
             {t("chq_show_closed")}
@@ -638,7 +641,7 @@ export default function ChequesPage() {
                         <div>
                           <span className="font-medium text-danger">{t("chq_status_risk")} ({fmtMoney(r!.short, lang)})</span>
                           {moveTo && moveTo !== c.due_date && (
-                            <button onClick={() => updateDate(c, moveTo)} className="block text-xs text-primary hover:underline">
+                            <button onClick={() => updateDate(c, moveTo)} className="btn btn-text btn-sm">
                               {t("chq_move_to")} <bdi dir="ltr">{fmtDate(moveTo)}</bdi>
                             </button>
                           )}
@@ -650,15 +653,15 @@ export default function ChequesPage() {
                     <td className="whitespace-nowrap px-4 py-2 text-end">
                       {c.status === "pending" && (
                         <>
-                          <button onClick={() => markCashed(c)} className="me-3 text-xs font-medium text-success hover:underline">
+                          <button onClick={() => markCashed(c)} className="btn btn-text btn-sm text-success">
                             {t("chq_mark_cashed")}
                           </button>
-                          <button onClick={() => cancelCheque(c)} className="me-3 text-xs text-muted hover:underline">
+                          <button onClick={() => cancelCheque(c)} className="btn btn-text btn-sm text-muted">
                             {t("cancel")}
                           </button>
                         </>
                       )}
-                      <button onClick={() => deleteCheque(c)} className="text-xs text-danger hover:underline">{t("delete")}</button>
+                      <button onClick={() => deleteCheque(c)} className="btn btn-text btn-sm text-danger">{t("delete")}</button>
                     </td>
                   </tr>
                 );

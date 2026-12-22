@@ -14,20 +14,21 @@ import {
   type CategorySummary,
 } from "@/lib/categoryInsights";
 import type { InsightTone, Quadrant } from "@/lib/productInsights";
+import Icon, { type IconName } from "@/components/Icon";
 
 const ROLES: CategoryRole[] = ["pillar", "rising", "at_risk", "marginal"];
 const ROLE_COLOR: Record<CategoryRole, string> = {
   pillar: "bg-success/15 text-success",
-  rising: "bg-primary/10 text-primary",
+  rising: "bg-primary-container text-on-primary-container",
   at_risk: "bg-accent/15 text-accent",
   marginal: "bg-danger/10 text-danger",
 };
 const QUADRANTS: Quadrant[] = ["star", "traffic", "potential", "review", "dormant"];
-const TONE: Record<InsightTone, { icon: string; color?: string }> = {
-  good: { icon: "✅", color: STATUS.good },
-  warn: { icon: "⚠️", color: STATUS.warning },
-  bad: { icon: "⛔", color: STATUS.critical },
-  info: { icon: "💡" },
+const TONE: Record<InsightTone, { icon: IconName; color?: string }> = {
+  good: { icon: "check_circle", color: STATUS.good },
+  warn: { icon: "warning", color: STATUS.warning },
+  bad: { icon: "error", color: STATUS.critical },
+  info: { icon: "lightbulb" },
 };
 
 function fill(s: string, vars?: Record<string, string | number>) {
@@ -54,7 +55,7 @@ function Trend({ value, lang }: { value: number | null; lang: Lang }) {
   const color = Math.abs(value) < 0.05 ? INK.secondary : value > 0 ? STATUS.good : STATUS.critical;
   return (
     <span className="font-semibold tabular-nums" style={{ color }} dir="ltr">
-      {value > 0 ? "▲" : value < 0 ? "▼" : ""} {fmtPct(Math.abs(value), lang)}
+      {value !== 0 && <Icon name={value > 0 ? "trending_up" : "trending_down"} />} {fmtPct(Math.abs(value), lang)}
     </span>
   );
 }
@@ -105,7 +106,7 @@ function CategoryOverview({ report, onOpen }: { report: CategoryReport; onOpen: 
     <div className="space-y-4">
       {(staleDays === null || staleDays > 7) && (
         <p className="rounded-lg bg-accent/10 px-4 py-3 text-sm text-accent">
-          ⚠️ {report.lastDataDate
+          <Icon name="warning" /> {report.lastDataDate
             ? fill(t("ca_stale_data"), { date: fmtDate(report.lastDataDate, lang), days: staleDays ?? 0 })
             : t("ca_no_recent_data")}
         </p>
@@ -125,7 +126,7 @@ function CategoryOverview({ report, onOpen }: { report: CategoryReport; onOpen: 
       {/* Plan d'action global */}
       <div className="card p-4">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="font-bold">🎯 {t("ca_action_plan")}</h3>
+          <h3 className="font-medium">{t("ca_action_plan")}</h3>
           <span className="text-xs text-muted">{t("ca_action_plan_hint")}</span>
         </div>
         {report.actions.length === 0 ? (
@@ -134,7 +135,7 @@ function CategoryOverview({ report, onOpen }: { report: CategoryReport; onOpen: 
           <>
             <ActionList actions={actions} showCategory onCategory={onOpen} />
             {report.actions.length > 8 && (
-              <button onClick={() => setShowAll(!showAll)} className="mt-3 text-sm text-primary hover:underline">
+              <button onClick={() => setShowAll(!showAll)} className="btn btn-text btn-sm mt-3">
                 {showAll ? t("ca_show_less") : fill(t("ca_show_all"), { n: report.actions.length })}
               </button>
             )}
@@ -144,7 +145,7 @@ function CategoryOverview({ report, onOpen }: { report: CategoryReport; onOpen: 
 
       <div className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <h3 className="font-bold">{t("ca_table_title")}</h3>
+          <h3 className="font-medium">{t("ca_table_title")}</h3>
           <span className="text-xs text-muted">{t("ca_click_hint")}</span>
         </div>
         <div className="overflow-x-auto">
@@ -191,7 +192,7 @@ function CategoryOverview({ report, onOpen }: { report: CategoryReport; onOpen: 
                     </td>
                     <td className="px-4 py-2.5 text-center text-xs">
                       {urgent > 0 ? (
-                        <span className="font-semibold" style={{ color: STATUS.critical }}>⚠ {urgent}</span>
+                        <span className="font-semibold" style={{ color: STATUS.critical }}><Icon name="warning" /> {urgent}</span>
                       ) : (
                         <span className="text-muted">{c.actions.length}</span>
                       )}
@@ -212,7 +213,7 @@ function CategoryOverview({ report, onOpen }: { report: CategoryReport; onOpen: 
 
       {chartData.length > 1 && (
         <div className="card p-4">
-          <h3 className="font-bold">{t("ca_chart_profit")}</h3>
+          <h3 className="font-medium">{t("ca_chart_profit")}</h3>
           <p className="mb-2 text-xs text-muted">{t("ca_chart_profit_hint")}</p>
           <div dir="ltr">
             <ResponsiveContainer width="100%" height={Math.max(160, chartData.length * 34)}>
@@ -263,7 +264,7 @@ function ActionList({
     <ul className="divide-y divide-border text-sm">
       {actions.map((a, i) => (
         <li key={i} className="flex gap-3 py-2.5">
-          <span className="shrink-0">{TONE[a.tone].icon}</span>
+          <span className="shrink-0" style={{ color: TONE[a.tone].color }}><Icon name={TONE[a.tone].icon} className="mt-0.5" /></span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
@@ -272,7 +273,7 @@ function ActionList({
                 {t(`ca_prio_${a.priority}`)}
               </span>
               {showCategory && (
-                <button onClick={() => onCategory?.(a.category)} className="text-xs font-semibold text-primary hover:underline">
+                <button onClick={() => onCategory?.(a.category)} className="btn btn-text btn-sm">
                   {name(a.category)}
                 </button>
               )}
@@ -284,7 +285,7 @@ function ActionList({
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {a.products.slice(0, 8).map((id) => (
                   <button key={id} onClick={() => onProduct(id)}
-                    className="rounded-full border border-border px-2 py-0.5 text-xs hover:border-primary hover:text-primary">
+                    className="btn btn-outline btn-sm">
                     {productNames.get(id)}
                   </button>
                 ))}
@@ -334,8 +335,8 @@ function CategoryDetail({
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <button onClick={onBack} className="mb-2 text-sm text-primary hover:underline">← {t("ca_back")}</button>
-          <h2 className="text-xl font-bold">{name(c.category)}</h2>
+          <button onClick={onBack} className="btn btn-text btn-sm mb-2"><Icon name="arrow_back" className="rtl:rotate-180" /> {t("ca_back")}</button>
+          <h2 className="text-xl font-medium">{name(c.category)}</h2>
           <p className="text-sm text-muted">
             {fill(t("ca_detail_sub"), { rank: c.rank, total: report.categories.length, n: c.activeCount, sold: c.soldCount })}
           </p>
@@ -356,7 +357,7 @@ function CategoryDetail({
       </div>
 
       <div className="card p-4">
-        <h3 className="mb-1 font-bold">🎯 {t("ca_recommended")}</h3>
+        <h3 className="mb-1 font-medium">{t("ca_recommended")}</h3>
         {c.actions.length === 0 ? (
           <p className="text-sm text-muted">{t("pa_no_insight")}</p>
         ) : (
@@ -366,7 +367,7 @@ function CategoryDetail({
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="card p-4">
-          <h3 className="font-bold">{t("ca_monthly_profit")}</h3>
+          <h3 className="font-medium">{t("ca_monthly_profit")}</h3>
           <p className="mb-2 text-xs text-muted">{t("ca_monthly_profit_hint")}</p>
           <div dir="ltr">
             <ResponsiveContainer width="100%" height={240}>
@@ -387,7 +388,7 @@ function CategoryDetail({
         </div>
 
         <div className="card p-4">
-          <h3 className="font-bold">🔮 {t("pa_potential")}</h3>
+          <h3 className="font-medium">{t("pa_potential")}</h3>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div className="rounded-lg bg-background p-3">
               <div className="text-xs text-muted">{t("pa_profit_30")}</div>
@@ -435,7 +436,7 @@ function CategoryDetail({
 
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <h3 className="font-bold">{t("ca_products_in")}</h3>
+          <h3 className="font-medium">{t("ca_products_in")}</h3>
           <span className="text-xs text-muted">{t("pa_click_hint")}</span>
         </div>
         <div className="overflow-x-auto">

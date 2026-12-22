@@ -6,6 +6,8 @@ import { useI18n } from "@/lib/i18n";
 import { currentMonth, fmtMoney, monthLabel } from "@/lib/format";
 import { fetchAll } from "@/lib/demandData";
 import { periodKey, periodMonths, round2, vatFromTTC, type PeriodMode } from "@/lib/tva";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
 
 interface SaleRow { product_id: string; quantity: number; sale_price: number; sale_date: string }
 interface DebitRow { op_date: string; amount: number; supplier_id: string }
@@ -126,9 +128,9 @@ export default function TvaYearView({ mode, onOpen }: { mode: PeriodMode; onOpen
   const badge = (r: Row) => {
     const base = "whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium";
     switch (r.status) {
-      case "paid": return <span className={`${base} bg-success/15 text-success`}>✓ {t("tva_status_paid")} · {fmtD(r.decl!.paid_on!)}</span>;
+      case "paid": return <span className={`${base} bg-success/15 text-success`}><Icon name="check" /> {t("tva_status_paid")} · {fmtD(r.decl!.paid_on!)}</span>;
       case "declared_unpaid": return <span className={`${base} bg-danger/10 text-danger`}>{t("tva_status_to_pay")}</span>;
-      case "declared": return <span className={`${base} bg-success/15 text-success`}>✓ {t("tva_status_declared")}</span>;
+      case "declared": return <span className={`${base} bg-success/15 text-success`}><Icon name="check" /> {t("tva_status_declared")}</span>;
       case "todo": return <span className={`${base} bg-accent/15 text-accent`}>{t("tva_not_declared")}</span>;
       default: return <span className={`${base} text-muted`}>{t("tva_status_future")}</span>;
     }
@@ -157,24 +159,24 @@ export default function TvaYearView({ mode, onOpen }: { mode: PeriodMode; onOpen
   return (
     <div className="space-y-5">
       <div className="no-print flex flex-wrap items-center gap-2">
-        <button onClick={() => setYear(year - 1)} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm hover:bg-background">‹</button>
+        <button onClick={() => setYear(year - 1)} className="btn btn-outline">‹</button>
         <span className="min-w-16 text-center text-lg font-bold">{year}</span>
-        <button onClick={() => setYear(year + 1)} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm hover:bg-background">›</button>
+        <button onClick={() => setYear(year + 1)} className="btn btn-outline">›</button>
         <div className="flex-1" />
-        <button onClick={exportCsv} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium hover:bg-background">
-          ⬇️ {t("export_csv")}
+        <button onClick={exportCsv} className="btn btn-outline">
+          <Icon name="download" /> {t("export_csv")}
         </button>
-        <button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
-          🖨️ {t("print_pdf")}
+        <button onClick={() => window.print()} className="btn btn-primary">
+          <Icon name="print" /> {t("print_pdf")}
         </button>
       </div>
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <div className="print-area space-y-5">
           <div className="card p-5">
-            <h2 className="text-xl font-bold">{t("tva_year_title")} {year}</h2>
+            <h2 className="text-xl font-medium">{t("tva_year_title")} {year}</h2>
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat label={t("tva_collected")} value={fmtMoney(tot.collected, lang)} />
               <Stat label={t("tva_deductible")} value={fmtMoney(tot.deductible, lang)} />
@@ -186,7 +188,7 @@ export default function TvaYearView({ mode, onOpen }: { mode: PeriodMode; onOpen
               />
             </div>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
-              {tot.todo > 0 && <span className="font-medium text-accent">⚠️ {tot.todo} {t("tva_year_todo")}</span>}
+              {tot.todo > 0 && <span className="font-medium text-accent"><Icon name="warning" /> {tot.todo} {t("tva_year_todo")}</span>}
               {lastCredit && lastCredit.result < 0 && (
                 <span>{t("tva_credit_out")} : <span className="font-semibold text-success">{fmtMoney(-lastCredit.result, lang)}</span></span>
               )}

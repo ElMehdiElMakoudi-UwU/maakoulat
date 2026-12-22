@@ -18,6 +18,8 @@ import { loanSchedule } from "@/lib/loans";
 import type {
   BankLoan, BankStatement, CommissionRate, Seller, Supplier, SupplierCheque, SupplierInvoice, SupplierPayment,
 } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
 
 const HISTORY_DAYS = 56; // 8 semaines d'historique pour la moyenne des ventes
 const HORIZONS = [30, 60, 90] as const;
@@ -209,7 +211,7 @@ export default function TreasuryForecast() {
   const avgWeek = weekdayAvg.reduce((s, v) => s + v, 0) * salesFactor;
   const chartData = days.map((d) => ({ day: shortDate(d.date), balance: Math.round(d.balance) }));
 
-  if (loading) return <p className="p-8 text-center text-muted">{t("loading")}</p>;
+  if (loading) return <Loading />;
 
   return (
     <div>
@@ -222,9 +224,8 @@ export default function TreasuryForecast() {
               <button
                 key={h}
                 onClick={() => setHorizon(h)}
-                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium ${
-                  horizon === h ? "bg-primary text-primary-fg" : "border border-border"
-                }`}
+                aria-pressed={horizon === h}
+                className="chip whitespace-nowrap"
               >
                 {h} {t("fc_days")}
               </button>
@@ -241,14 +242,14 @@ export default function TreasuryForecast() {
           />
           <div className="mt-1 flex flex-wrap gap-x-3 text-xs">
             {balanceOverride !== null && (
-              <button onClick={() => setBalanceOverride(null)} className="text-primary hover:underline">
+              <button onClick={() => setBalanceOverride(null)} className="btn btn-text btn-sm">
                 {t("fc_use_computed")}
               </button>
             )}
             {lastStatement && (
               <button
                 onClick={() => setBalanceOverride(String(lastStatement.closing_balance))}
-                className="text-primary hover:underline"
+                className="btn btn-text btn-sm"
               >
                 {t("fc_use_bank")} ({fmtMoney(Number(lastStatement.closing_balance), lang)}
                 {lastStatement.period_end ? ` · ${lastStatement.period_end}` : ""})
@@ -284,7 +285,7 @@ export default function TreasuryForecast() {
       {/* Alerte solde négatif */}
       {firstNegative ? (
         <div className="mb-5 rounded-xl border border-danger/40 bg-danger/5 px-4 py-3 text-sm">
-          <span className="font-semibold text-danger">⚠ {t("fc_negative_from")} <bdi dir="ltr">{firstNegative.date}</bdi></span>
+          <span className="font-semibold text-danger"><Icon name="warning" /> {t("fc_negative_from")} <bdi dir="ltr">{firstNegative.date}</bdi></span>
           {low && (
             <span className="text-muted">
               {" "}· {t("fc_lowest")}: <span className="font-medium text-danger">{fmtMoney(low.balance, lang)}</span> (<bdi dir="ltr">{low.date}</bdi>)
@@ -293,7 +294,7 @@ export default function TreasuryForecast() {
         </div>
       ) : (
         <div className="mb-5 rounded-xl border border-success/40 bg-success/5 px-4 py-3 text-sm">
-          <span className="font-semibold text-success">✓ {t("fc_stays_positive")}</span>
+          <span className="font-semibold text-success"><Icon name="check" /> {t("fc_stays_positive")}</span>
           {low && (
             <span className="text-muted">
               {" "}· {t("fc_lowest")}: <span className="font-medium">{fmtMoney(low.balance, lang)}</span> (<bdi dir="ltr">{low.date}</bdi>)
@@ -316,7 +317,7 @@ export default function TreasuryForecast() {
 
       {/* Courbe */}
       <div className="card mb-5 p-4" dir="ltr">
-        <h2 className="font-bold">{t("fc_chart_title")}</h2>
+        <h2 className="font-medium">{t("fc_chart_title")}</h2>
         <p className="mb-2 text-xs text-muted">{t("fc_hint")}</p>
         <ResponsiveContainer width="100%" height={280}>
           <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}>
@@ -342,7 +343,7 @@ export default function TreasuryForecast() {
       <div className="grid gap-5 lg:grid-cols-5">
         {/* Par semaine */}
         <div className="card overflow-x-auto lg:col-span-3">
-          <h2 className="px-4 pt-4 font-bold">{t("fc_by_week")}</h2>
+          <h2 className="px-4 pt-4 font-medium">{t("fc_by_week")}</h2>
           <table className="mt-2 w-full min-w-[620px] text-sm">
             <thead>
               <tr className="border-b border-border text-muted">
@@ -373,7 +374,7 @@ export default function TreasuryForecast() {
 
         {/* Décaissements prévus */}
         <div className="card lg:col-span-2">
-          <h2 className="px-4 pt-4 font-bold">{t("fc_upcoming_out")}</h2>
+          <h2 className="px-4 pt-4 font-medium">{t("fc_upcoming_out")}</h2>
           {upcoming.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted">{t("fc_no_outflows")}</p>
           ) : (
@@ -400,7 +401,7 @@ export default function TreasuryForecast() {
 }
 
 function Kpi({ label, value, accent }: { label: string; value: string; accent?: "primary" | "success" | "danger" }) {
-  const color = accent === "primary" ? "text-primary" : accent === "success" ? "text-success" : accent === "danger" ? "text-danger" : "text-foreground";
+  const color = accent === "primary" ? "text-foreground" : accent === "success" ? "text-success" : accent === "danger" ? "text-danger" : "text-foreground";
   return (
     <div className="card p-4">
       <div className="text-xs font-medium text-muted">{label}</div>
