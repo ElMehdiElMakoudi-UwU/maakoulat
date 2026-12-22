@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import TripPrint from "@/components/TripPrint";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
@@ -72,6 +74,7 @@ export default function TourneesPage() {
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState("");
+  const [printMode, setPrintMode] = useState<"sortie" | "calcul">("sortie");
 
   const seller = sellers.find((s) => s.id === sellerId);
   const trip = trips.find((x) => x.id === tripId);
@@ -339,8 +342,24 @@ export default function TourneesPage() {
   const inputCls = "w-16 rounded border border-border bg-surface px-1 py-1 text-center outline-none focus:border-primary disabled:bg-transparent disabled:border-transparent";
   const cashLabel = (k: TripCashKind) => t(`trip_cash_${k}`);
 
+  function print(mode: "sortie" | "calcul") {
+    flushSync(() => setPrintMode(mode));
+    window.print();
+  }
+
   return (
-    <div className="pb-28">
+    <>
+    {trip && (
+      <TripPrint mode={printMode} seller={seller?.name ?? ""} date={trip.trip_date}
+        columns={columns.map((c) => ({ label: c.label, sign: colSign(c, tripId) }))}
+        rows={rows.map((r) => ({
+          id: r.p.id, name: r.p.name, category: r.p.category || "—", price: r.price, inCar: num(inCar[r.p.id]),
+          moves: columns.map((c) => colSign(c, tripId) * num(cells[c.id]?.[r.p.id])),
+          dep: r.dep, back: r.back, sold: r.sold, total: r.total,
+        }))}
+        cash={cash} salesTotal={salesTotal} previousCredit={previousCredit} remaining={remaining} />
+    )}
+    <div className="no-print pb-28">
       <div className="mb-4">
         <h1 className="text-2xl font-bold">{t("trip_title")}</h1>
         <p className="text-sm text-muted">{t("trip_hint")}</p>
@@ -420,6 +439,14 @@ export default function TourneesPage() {
                 + {t("trip_add_column")}
               </button>
             )}
+            <button onClick={() => print("sortie")}
+              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-background">
+              🖨 {t("trip_sheet_out")}
+            </button>
+            <button onClick={() => print("calcul")}
+              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-background">
+              🖨 {t("trip_sheet_calc")}
+            </button>
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")}
               className="ms-auto w-40 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm outline-none focus:border-primary sm:w-56" />
           </div>
@@ -603,6 +630,7 @@ export default function TourneesPage() {
         </>
       )}
     </div>
+    </>
   );
 }
 
