@@ -274,7 +274,7 @@ function VentesPage() {
           </>
         )}
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")}
-          className="ms-auto w-40 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm outline-none focus:border-primary sm:w-56" />
+          className="ms-auto w-40 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm outline-none focus:border-focus sm:w-56" />
       </div>
 
       {dupOpen && (
@@ -309,13 +309,13 @@ function VentesPage() {
         <div className="space-y-5">
           {grouped.map(([cat, items]) => (
             <div key={cat} className="card overflow-hidden">
-              <div className="border-b border-border bg-background px-4 py-2 text-sm font-bold text-primary">{cat}</div>
+              <div className="border-b border-border bg-background px-4 py-2 text-sm font-bold">{cat}</div>
               <div className="divide-y divide-border">
                 {items.map((p) => {
                   const q = parseFloat(qty[p.id] || "0") || 0;
                   const price = sellerSalePrice(p, seller?.kind ?? "retail");
                   return (
-                    <div key={p.id} className={`flex items-center gap-2 px-3 py-2.5 ${q > 0 ? "bg-primary/5" : ""}`}>
+                    <div key={p.id} className={`flex items-center gap-2 px-3 py-2.5 ${q > 0 ? "bg-primary-container/30" : ""}`}>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-medium">{p.name}</div>
                         <div className="text-xs text-muted">
@@ -336,8 +336,8 @@ function VentesPage() {
                             return copy;
                           })}
                           placeholder="0"
-                          className={`w-16 rounded-lg border py-2 text-center outline-none focus:border-primary ${
-                            q > 0 ? "border-primary font-semibold" : "border-border bg-surface"
+                          className={`w-16 rounded-lg border py-2 text-center outline-none focus:border-focus ${
+                            q > 0 ? "border-gold font-semibold" : "border-border bg-surface"
                           }`} />
                         <button onClick={() => bump(p.id, 1)}
                           aria-label="+1" className="icon-btn h-10 w-10 bg-primary-container text-xl text-on-primary-container">
@@ -359,7 +359,7 @@ function VentesPage() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 p-3 md:px-6">
           <div>
             <div className="text-xs text-muted">{t("ca")}</div>
-            <div className="text-lg font-bold text-primary">{fmtMoney(totals.ca, lang)}</div>
+            <div className="text-lg font-bold">{fmtMoney(totals.ca, lang)}</div>
           </div>
           <div>
             <div className="text-xs text-muted">{t("profit")}</div>

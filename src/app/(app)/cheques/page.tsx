@@ -356,9 +356,9 @@ export default function ChequesPage() {
 
           {amount > 0 && (
             suggestion ? (
-              <div className="mt-4 rounded-xl border border-primary/40 bg-primary/5 p-4">
+              <div className="mt-4 rounded-xl border border-gold bg-primary-container/30 p-4">
                 <div className="text-xs font-medium text-muted">{t("chq_suggested")}</div>
-                <div className="text-2xl font-bold text-primary"><bdi dir="ltr">{fmtDate(suggestion.date)}</bdi></div>
+                <div className="text-2xl font-bold"><bdi dir="ltr">{fmtDate(suggestion.date)}</bdi></div>
                 <ul className="mt-2 space-y-1 text-sm">
                   {suggestion.squeezed && <li className="text-success"><Icon name="check" /> {t("chq_squeezed")}</li>}
                   {suggestion.manual && (
@@ -549,10 +549,10 @@ export default function ChequesPage() {
                 <div
                   key={cell.date}
                   className={`min-h-20 rounded-lg border p-1.5 ${
-                    isSuggested ? "border-2 border-dashed border-primary bg-primary/5"
+                    isSuggested ? "border-2 border-dashed border-gold bg-primary-container/30"
                     : risky ? "border-danger/50 bg-danger/5"
                     : cell.rest ? "border-border bg-background/60" : "border-border"
-                  } ${cell.date === todayStr ? "ring-1 ring-primary" : ""}`}
+                  } ${cell.date === todayStr ? "ring-1 ring-gold" : ""}`}
                 >
                   <div className="flex items-center justify-between">
                     <span className={`font-semibold ${cell.date < todayStr ? "text-muted" : ""}`}>{Number(cell.date.slice(8))}</span>
@@ -563,7 +563,7 @@ export default function ChequesPage() {
                     )}
                   </div>
                   {list.map((c) => (
-                    <div key={c.id} className="mt-1 truncate rounded bg-primary/10 px-1 py-0.5" title={supplierName.get(c.supplier_id) ?? ""}>
+                    <div key={c.id} className="mt-1 truncate rounded bg-primary-container px-1 py-0.5" title={supplierName.get(c.supplier_id) ?? ""}>
                       <span className="font-medium">{new Intl.NumberFormat("fr").format(Number(c.amount))}</span>{" "}
                       <span className="text-muted">{supplierName.get(c.supplier_id) ?? "—"}</span>
                     </div>
@@ -576,7 +576,7 @@ export default function ChequesPage() {
                     </div>
                   ))}
                   {isSuggested && (
-                    <div className="mt-1 truncate rounded border border-dashed border-primary px-1 py-0.5 text-primary">
+                    <div className="mt-1 truncate rounded border border-dashed border-gold px-1 py-0.5">
                       + {new Intl.NumberFormat("fr").format(amount)}
                     </div>
                   )}

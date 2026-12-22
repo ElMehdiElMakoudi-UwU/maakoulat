@@ -542,7 +542,7 @@ export default function DossierComptablePage() {
         </div>
       </div>
 
-      {flash && <div className="mb-4 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm text-primary">{flash}</div>}
+      {flash && <div className="mb-4 rounded-lg bg-primary-container px-4 py-2.5 text-sm text-on-primary-container">{flash}</div>}
 
       {migrationMissing && (
         <div className="mb-4 rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 text-sm">{t("dc_migration_missing")}</div>
@@ -552,7 +552,7 @@ export default function DossierComptablePage() {
       <div className="mb-4 grid gap-2 sm:grid-cols-3">
         {([1, 2, 3] as const).map((s) => (
           <button key={s} onClick={() => setStep(s)}
-            className={`card flex items-center gap-3 p-3 text-start ${step === s ? "border-primary ring-1 ring-primary" : ""}`}>
+            className={`card flex items-center gap-3 p-3 text-start ${step === s ? "ring-2 ring-gold" : ""}`}>
             <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${stepDone[s] ? "bg-primary text-primary-fg" : "bg-border"}`}>
               {stepDone[s] ? <Icon name="check" /> : s}
             </span>
@@ -576,7 +576,7 @@ export default function DossierComptablePage() {
         </div>
         <div>
           <div className="text-muted">{vatDue >= 0 ? t("dc_vat_due") : t("dc_vat_credit")}</div>
-          <div className={`text-lg font-bold ${vatDue < 0 ? "text-accent" : "text-primary"}`}>{fmtMoney(Math.abs(vatDue), lang)}</div>
+          <div className={`text-lg font-bold ${vatDue < 0 ? "text-accent" : "text-foreground"}`}>{fmtMoney(Math.abs(vatDue), lang)}</div>
         </div>
         <div>
           <div className="text-muted">{t("dc_credited_vs_invoiced")}</div>
@@ -594,7 +594,7 @@ export default function DossierComptablePage() {
           <p className="mb-3 text-sm capitalize text-muted">{monthLabel(month, lang)}</p>
           {txs.length === 0 && (
             <div className="mb-4 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
-              {t("dc_no_statement")} <Link href="/banque" className="font-semibold text-primary underline">{t("nav_bank")}</Link>
+              {t("dc_no_statement")} <Link href="/banque" className="font-semibold text-link underline">{t("nav_bank")}</Link>
             </div>
           )}
 
@@ -689,7 +689,7 @@ export default function DossierComptablePage() {
                         <td className="px-2 py-2 text-end">{fmtMoney(pTot.ttc, lang)}</td>
                         <td></td>
                         <td className="px-2 py-2 text-end">{fmtMoney(pTot.ht, lang)}</td>
-                        <td className="px-2 py-2 text-end text-primary">{fmtMoney(pTot.vat, lang)}</td>
+                        <td className="px-2 py-2 text-end">{fmtMoney(pTot.vat, lang)}</td>
                         <td colSpan={2}></td>
                       </tr>
                     </tfoot>
@@ -847,7 +847,7 @@ export default function DossierComptablePage() {
                         <td className="px-2 py-2 text-end">{fmtMoney(sTot.ttc, lang)}</td>
                         <td></td>
                         <td className="px-2 py-2 text-end">{fmtMoney(sTot.ttc - sTot.vat, lang)}</td>
-                        <td className="px-2 py-2 text-end text-primary">{fmtMoney(sTot.vat, lang)}</td>
+                        <td className="px-2 py-2 text-end">{fmtMoney(sTot.vat, lang)}</td>
                         <td colSpan={2}></td>
                       </tr>
                     </tfoot>
@@ -950,7 +950,7 @@ export default function DossierComptablePage() {
                     <div className="font-semibold">
                       N° {numberOf(editing)} — {t("inv_target")} {fmtMoney(Number(editing.target_ttc), lang)} · {invRate(editing)}%
                     </div>
-                    <div className={`text-sm font-semibold ${Math.abs(linesTTC(draftItems.map((d) => ({ quantity: Number(d.quantity), unit_price: Number(d.unit_price), vat_rate: Number(d.vat_rate) }))) - Number(editing.target_ttc)) < 1 ? "text-primary" : "text-accent"}`}>
+                    <div className={`text-sm font-semibold ${Math.abs(linesTTC(draftItems.map((d) => ({ quantity: Number(d.quantity), unit_price: Number(d.unit_price), vat_rate: Number(d.vat_rate) }))) - Number(editing.target_ttc)) < 1 ? "text-link" : "text-accent"}`}>
                       {t("inv_realized")} : {fmtMoney(linesTTC(draftItems.map((d) => ({ quantity: Number(d.quantity), unit_price: Number(d.unit_price), vat_rate: Number(d.vat_rate) }))), lang)}
                     </div>
                   </div>

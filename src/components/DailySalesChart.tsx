@@ -33,7 +33,7 @@ export default function DailySalesChart({ days, lang }: { days: { date: string; 
               );
             }}
           />
-          <Bar dataKey="ca" fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={24} />
+          <Bar dataKey="ca" fill="var(--gold)" radius={[4, 4, 0, 0]} maxBarSize={24} />
         </BarChart>
       </ResponsiveContainer>
     </div>

@@ -347,7 +347,7 @@ export default function DemandesDevisPage() {
             <Icon name="download" /> {t("download_pdf")}
           </button>
           <button onClick={sendEmail} disabled={!!busy}
-            className="btn btn-outline text-primary">
+            className="btn btn-outline">
             {busy === "send" ? t("sending_email") : <><Icon name="mail" /> {t("send_email_btn")}</>}
           </button>
           <button onClick={save} disabled={!!busy}

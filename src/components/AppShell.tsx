@@ -187,7 +187,7 @@ function NavTree({ pathname }: { pathname: string }) {
               type="button"
               onClick={() => setOpenKey(open ? null : group.key)}
               aria-expanded={open}
-              className={`nav-item w-full ${hasActive ? "text-primary" : ""}`}
+              className={`nav-item w-full ${hasActive ? "text-link" : ""}`}
             >
               <Icon name={group.icon} />
               <span className="flex-1">{t(group.key)}</span>

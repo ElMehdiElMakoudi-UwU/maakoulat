@@ -276,7 +276,7 @@ export default function FlottePage() {
       <div className="mb-4 flex gap-1 overflow-x-auto border-b border-border">
         {(["vehicles", "logs", "trip"] as Tab[]).map((k) => (
           <button key={k} onClick={() => setTab(k)}
-            className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${tab === k ? "border-primary text-primary" : "border-transparent text-muted hover:text-foreground"}`}>
+            className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${tab === k ? "border-primary text-link" : "border-transparent text-muted hover:text-foreground"}`}>
             {t(`fl_tab_${k}`)}
           </button>
         ))}

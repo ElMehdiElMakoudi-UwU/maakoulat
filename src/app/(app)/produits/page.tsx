@@ -277,7 +277,7 @@ export default function ProduitsPage() {
       </div>
 
       {importMsg && (
-        <p className="mb-4 rounded-lg bg-primary/10 px-4 py-2 text-sm text-primary">{importMsg}</p>
+        <p className="mb-4 rounded-lg bg-primary-container px-4 py-2 text-sm text-on-primary-container">{importMsg}</p>
       )}
 
       {importErr && (
@@ -353,7 +353,7 @@ export default function ProduitsPage() {
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="ms-auto rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+          className="ms-auto rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-focus"
         >
           <option value="all">{t("all_categories")}</option>
           {categories.map((c) => (
@@ -364,7 +364,7 @@ export default function ProduitsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("search")}
-          className="w-48 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+          className="w-48 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-focus"
         />
       </div>
 
@@ -452,40 +452,40 @@ export default function ProduitsPage() {
                     </td>
                     <td className="px-3 py-2">
                       <input defaultValue={p.name} onBlur={(e) => updateField(p, "name", e.target.value)}
-                        className="w-full min-w-[160px] rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-full min-w-[160px] rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2">
                       <input defaultValue={p.name_fr ?? ""} onBlur={(e) => updateField(p, "name_fr", e.target.value)}
                         dir="ltr" placeholder="—"
-                        className="w-full min-w-[150px] rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-full min-w-[150px] rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2">
                       <input defaultValue={p.category ?? ""} onBlur={(e) => updateField(p, "category", e.target.value)}
-                        className="w-28 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-28 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2">
                       <select value={p.supplier_id ?? ""} onChange={(e) => updateField(p, "supplier_id", e.target.value)}
-                        className="w-36 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none">
+                        className="w-36 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none">
                         <option value="">{t("no_supplier")}</option>
                         {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                     </td>
                     <td className="px-3 py-2 text-end">
                       <input type="number" defaultValue={p.purchase_price} onBlur={(e) => updateField(p, "purchase_price", e.target.value)}
-                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2 text-end">
                       <input type="number" defaultValue={p.sale_price} onBlur={(e) => updateField(p, "sale_price", e.target.value)}
-                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2 text-end">
                       <input type="number" defaultValue={p.traiteur_price ?? ""} placeholder={t("same_as_sale_price")}
                         onBlur={(e) => updateField(p, "traiteur_price", e.target.value)}
-                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2 text-end">
                       <input type="number" defaultValue={p.vat_rate} onBlur={(e) => updateField(p, "vat_rate", e.target.value)}
-                        className="w-16 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-16 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-2 text-end text-muted">{fmtPct(margin, lang)}</td>
                     <td className="px-3 py-2 text-end">

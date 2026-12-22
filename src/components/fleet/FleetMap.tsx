@@ -75,7 +75,7 @@ function draw(L: typeof import("leaflet"), m: LMap | null, g: LayerGroup | null,
   for (const p of points) {
     const isDepot = p.kind === "depot";
     const html = isDepot
-      ? `<div style="background:#0b6e55;color:#fff;border:2px solid #fff;border-radius:6px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 1px 4px #0006"><svg viewBox="0 -960 960 960" width="16" height="16" fill="currentColor"><path d="${PATHS.home}"/></svg></div>`
+      ? `<div style="background:#d80b17;color:#fff;border:2px solid #fff;border-radius:6px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 1px 4px #0006"><svg viewBox="0 -960 960 960" width="16" height="16" fill="currentColor"><path d="${PATHS.home}"/></svg></div>`
       : `<div style="background:#f59e0b;color:#111;border:2px solid #fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font:700 12px sans-serif;box-shadow:0 1px 4px #0006">${++n}</div>`;
     L.marker([p.lat, p.lng], {
       icon: L.divIcon({ html, className: "", iconSize: [26, 26], iconAnchor: [13, 13] }),
@@ -84,7 +84,7 @@ function draw(L: typeof import("leaflet"), m: LMap | null, g: LayerGroup | null,
       .addTo(g);
   }
   if (route && route.length > 1) {
-    L.polyline(route, { color: "#0b6e55", weight: 5, opacity: 0.85 }).addTo(g);
+    L.polyline(route, { color: "#d80b17", weight: 5, opacity: 0.85 }).addTo(g);
     m.fitBounds(L.latLngBounds(route), { padding: [30, 30] });
   } else if (points.length > 1) {
     m.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number])), { padding: [40, 40] });

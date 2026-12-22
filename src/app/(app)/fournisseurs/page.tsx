@@ -312,7 +312,7 @@ export default function FournisseursPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("search")}
-          className="w-56 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+          className="w-56 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-focus"
         />
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
@@ -375,7 +375,7 @@ export default function FournisseursPage() {
             return (
               <div key={s.id} className="card flex flex-col p-4">
                 <div className="mb-1 flex items-start justify-between gap-2">
-                  <button onClick={() => setSelectedId(s.id)} className="text-start font-semibold hover:text-primary">
+                  <button onClick={() => setSelectedId(s.id)} className="text-start font-semibold hover:text-link">
                     {s.name}
                   </button>
                   {!s.active && (

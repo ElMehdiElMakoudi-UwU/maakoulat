@@ -19,7 +19,7 @@ import Icon, { type IconName } from "@/components/Icon";
 const ROLES: CategoryRole[] = ["pillar", "rising", "at_risk", "marginal"];
 const ROLE_COLOR: Record<CategoryRole, string> = {
   pillar: "bg-success/15 text-success",
-  rising: "bg-primary/10 text-primary",
+  rising: "bg-primary-container text-on-primary-container",
   at_risk: "bg-accent/15 text-accent",
   marginal: "bg-danger/10 text-danger",
 };
@@ -285,7 +285,7 @@ function ActionList({
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {a.products.slice(0, 8).map((id) => (
                   <button key={id} onClick={() => onProduct(id)}
-                    className="btn btn-outline btn-sm hover:border-primary hover:text-primary">
+                    className="btn btn-outline btn-sm">
                     {productNames.get(id)}
                   </button>
                 ))}

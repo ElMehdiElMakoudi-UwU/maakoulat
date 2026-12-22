@@ -324,7 +324,7 @@ export default function FacturesPage() {
       </div>
 
       {flash && (
-        <div className="mb-4 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm text-primary">
+        <div className="mb-4 rounded-lg bg-primary-container px-4 py-2.5 text-sm text-on-primary-container">
           {flash}
         </div>
       )}

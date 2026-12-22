@@ -100,7 +100,7 @@ export default function OrderSuggest({
                     <td className="px-3 py-1.5 text-end">
                       <input type="number" min={0} value={stock[r.p.id] ?? ""} placeholder="0"
                         onChange={(e) => setStock({ ...stock, [r.p.id]: e.target.value })}
-                        className="w-20 rounded border border-border px-1.5 py-1 text-end focus:border-primary focus:outline-none" />
+                        className="w-20 rounded border border-border px-1.5 py-1 text-end focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-3 py-1.5 text-end font-bold tabular-nums">{fmtNum(r.suggested, lang)}</td>
                   </tr>

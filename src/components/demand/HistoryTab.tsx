@@ -190,7 +190,7 @@ export default function HistoryTab({ state, reload }: { state: DemandState; setS
             <Icon name="upload" /> {t("dm_import_file")}
           </button>
         </div>
-        {msg && <p className="mt-3 rounded-lg bg-primary/10 px-4 py-2 text-sm text-primary">{msg}</p>}
+        {msg && <p className="mt-3 rounded-lg bg-primary-container px-4 py-2 text-sm text-on-primary-container">{msg}</p>}
 
         {parsed && !parsed.recognized && (
           <p className="mt-3 rounded-lg bg-danger/10 px-4 py-2 text-sm text-danger">{t("dm_import_unrecognized")}</p>
@@ -289,8 +289,8 @@ export default function HistoryTab({ state, reload }: { state: DemandState; setS
                     <td className="px-3 py-1 text-end">
                       <input type="number" min={0} defaultValue={cur ? Number(cur.quantity) : ""}
                         onChange={(e) => setEdits((x) => ({ ...x, [p.id]: e.target.value }))}
-                        className={`w-24 rounded border px-1.5 py-1 text-end focus:border-primary focus:outline-none ${
-                          edits[p.id] !== undefined ? "border-primary" : "border-border"
+                        className={`w-24 rounded border px-1.5 py-1 text-end focus:border-focus focus:outline-none ${
+                          edits[p.id] !== undefined ? "border-gold" : "border-border"
                         }`} />
                     </td>
                   </tr>

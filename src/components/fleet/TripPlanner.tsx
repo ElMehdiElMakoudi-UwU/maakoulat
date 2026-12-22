@@ -168,7 +168,7 @@ export default function TripPlanner({
           <div className="mb-2 flex flex-wrap gap-1.5">
             {PLACES.map((p) => (
               <button key={p.name} onClick={() => addStop(p)}
-                className="btn btn-outline btn-sm hover:border-primary hover:text-primary">
+                className="btn btn-outline btn-sm">
                 + {p.name}
               </button>
             ))}
@@ -360,7 +360,7 @@ function Stat({ label, value, sub, strong }: { label: string; value: string; sub
   return (
     <div className="rounded-xl bg-background p-3">
       <div className="text-xs font-medium text-muted">{label}</div>
-      <div className={`mt-0.5 text-lg font-bold ${strong ? "text-primary" : ""}`}>{value}</div>
+      <div className={`mt-0.5 text-lg font-bold ${strong ? "text-foreground" : ""}`}>{value}</div>
       {sub && <div className="text-xs text-muted">{sub}</div>}
     </div>
   );

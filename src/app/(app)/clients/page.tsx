@@ -154,7 +154,7 @@ export default function ClientsPage() {
         </div>
         <div className="card p-3">
           <div className="text-xs text-muted">{t("invoiced_clients")}</div>
-          <div className="text-xl font-bold text-primary">{fmtNum(nbInvoiced, lang)}</div>
+          <div className="text-xl font-bold">{fmtNum(nbInvoiced, lang)}</div>
         </div>
       </div>
 
@@ -163,7 +163,7 @@ export default function ClientsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("search")}
-          className="w-56 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+          className="w-56 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-focus"
         />
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
@@ -252,7 +252,7 @@ export default function ClientsPage() {
                     <button
                       onClick={() => toggleField(c, "wants_invoice")}
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        c.wants_invoice ? "bg-primary/10 text-primary" : "bg-background text-muted"
+                        c.wants_invoice ? "bg-primary-container text-on-primary-container" : "bg-background text-muted"
                       }`}
                     >
                       {c.wants_invoice ? t("yes_short") : t("no_short")}

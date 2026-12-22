@@ -284,7 +284,7 @@ export default function TvaPage() {
                   <span>−</span>
                   <input type="number" min={0} step="0.01" value={creditIn} disabled={!!decl}
                     onChange={(e) => setCreditIn(e.target.value)}
-                    className="no-print w-full rounded-md border border-border bg-surface px-2 py-0.5 text-base outline-none focus:border-primary disabled:opacity-70" />
+                    className="no-print w-full rounded-md border border-border bg-surface px-2 py-0.5 text-base outline-none focus:border-focus disabled:opacity-70" />
                   <span className="print-area hidden">{fmtMoney(credit, lang)}</span>
                 </div>
                 {!decl && prevDecl && Number(prevDecl.result) < 0 && (
@@ -438,7 +438,7 @@ export default function TvaPage() {
                 {visibleDebits.length === 0 && (
                   <tr>
                     <td colSpan={6} className="p-6 text-center text-muted">
-                      {debits.length ? t("no_data") : <>{t("tva_no_bank")} — <Link href="/banque" className="text-primary underline">{t("nav_bank")}</Link></>}
+                      {debits.length ? t("no_data") : <>{t("tva_no_bank")} — <Link href="/banque" className="text-link underline">{t("nav_bank")}</Link></>}
                     </td>
                   </tr>
                 )}

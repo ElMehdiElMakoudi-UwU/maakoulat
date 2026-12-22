@@ -213,7 +213,7 @@ export default function RapportsPage() {
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Stat label={t("ca")} value={fmtMoney(tot.ca, lang)} color="text-primary" />
+              <Stat label={t("ca")} value={fmtMoney(tot.ca, lang)} color="text-foreground" />
               <Stat label={t("profit")} value={fmtMoney(tot.profit, lang)} color="text-success" />
               <Stat label={t("margin_rate")} value={fmtPct(tot.margin, lang)} />
               <Stat label={t("items_sold")} value={fmtNum(tot.qty, lang)} />

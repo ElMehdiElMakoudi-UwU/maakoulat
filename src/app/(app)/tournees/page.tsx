@@ -342,7 +342,7 @@ export default function TourneesPage() {
   }
 
   const otherSellers = sellers.filter((s) => s.id !== sellerId);
-  const inputCls = "w-16 rounded border border-border bg-surface px-1 py-1 text-center outline-none focus:border-primary disabled:bg-transparent disabled:border-transparent";
+  const inputCls = "w-16 rounded border border-border bg-surface px-1 py-1 text-center outline-none focus:border-focus disabled:bg-transparent disabled:border-transparent";
   const cashLabel = (k: TripCashKind) => t(`trip_cash_${k}`);
 
   function print(mode: "sortie" | "calcul") {
@@ -454,7 +454,7 @@ export default function TourneesPage() {
               <Icon name="print" /> {t("trip_sheet_calc")}
             </button>
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")}
-              className="ms-auto w-40 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm outline-none focus:border-primary sm:w-56" />
+              className="ms-auto w-40 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm outline-none focus:border-focus sm:w-56" />
           </div>
 
           {colForm.open && (
@@ -509,7 +509,7 @@ export default function TourneesPage() {
                 {grouped.map(([cat, items]) => (
                   <FragmentRows key={cat} cat={cat} span={columns.length + 7}>
                     {items.map((r) => (
-                      <tr key={r.p.id} className={`border-t border-border ${r.filled ? "bg-primary/5" : ""}`}>
+                      <tr key={r.p.id} className={`border-t border-border ${r.filled ? "bg-primary-container/30" : ""}`}>
                         <td className="max-w-[220px] truncate px-2 py-1 font-medium" title={r.p.name}>{r.p.name}</td>
                         <td className="px-2 py-1 text-center text-muted">{fmtNum(r.price, lang)}</td>
                         <td className="px-1 py-1 text-center">
@@ -613,7 +613,7 @@ export default function TourneesPage() {
             <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 p-3 md:px-6">
               <div>
                 <div className="text-xs text-muted">{t("trip_sales_total")}</div>
-                <div className="text-lg font-bold text-primary">{fmtMoney(salesTotal, lang)}</div>
+                <div className="text-lg font-bold">{fmtMoney(salesTotal, lang)}</div>
               </div>
               <div>
                 <div className="text-xs text-muted">{t("trip_remaining")}</div>
@@ -622,7 +622,7 @@ export default function TourneesPage() {
               {!readOnly && (
                 <div className="ms-auto flex gap-2">
                   <button onClick={save} disabled={busy}
-                    className="btn btn-outline text-primary">
+                    className="btn btn-outline">
                     {busy ? t("saving") : t("save")}{dirty ? " •" : ""}
                   </button>
                   <button onClick={closeTrip} disabled={busy}
@@ -644,7 +644,7 @@ function FragmentRows({ cat, span, children }: { cat: string; span: number; chil
   return (
     <>
       <tr className="bg-background">
-        <td colSpan={span} className="px-2 py-1.5 text-sm font-bold text-primary">{cat}</td>
+        <td colSpan={span} className="px-2 py-1.5 text-sm font-bold">{cat}</td>
       </tr>
       {children}
     </>

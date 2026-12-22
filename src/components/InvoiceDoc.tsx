@@ -130,7 +130,7 @@ export default function InvoiceDoc({
               <span>{t("vat_amount")}</span>
               <span className="font-semibold">{fmtMoney(tot.tva, lang)}</span>
             </div>
-            <div className="flex justify-between border-t-2 border-primary pt-1 text-base font-bold text-primary">
+            <div className="flex justify-between border-t-2 border-primary pt-1 text-base font-bold">
               <span>{t("total_ttc")}</span>
               <span>{fmtMoney(tot.ttc, lang)}</span>
             </div>

@@ -258,11 +258,11 @@ export default function PaiePage() {
                     className={prime.reached?.id === tier.id ? "bg-success/10 font-semibold" : ""}>
                     <td className="px-2 py-1">
                       <input type="number" defaultValue={tier.threshold} onBlur={(e) => updateTier(tier, "threshold", e.target.value)}
-                        className="w-36 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-36 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-2 py-1 text-end">
                       <input type="number" defaultValue={tier.bonus} onBlur={(e) => updateTier(tier, "bonus", e.target.value)}
-                        className="w-28 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
+                        className="w-28 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
                     <td className="px-2 py-1 text-center">
                       <button onClick={() => removeTier(tier.id)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
@@ -301,7 +301,7 @@ export default function PaiePage() {
                     <span>{fmtMoney(Number(prime.next.threshold), lang)} → {fmtMoney(Number(prime.next.bonus), lang)}
                       <span className="ms-1 text-muted">({t("remaining")} {fmtMoney(Number(prime.next.threshold) - totalHt, lang)})</span></span></div>
                   <div className="h-2 overflow-hidden rounded-full bg-border">
-                    <div className="h-full bg-primary" style={{ width: `${Math.min(100, (totalHt / Number(prime.next.threshold)) * 100)}%` }} />
+                    <div className="h-full bg-gold" style={{ width: `${Math.min(100, (totalHt / Number(prime.next.threshold)) * 100)}%` }} />
                   </div>
                 </>
               )}
@@ -319,7 +319,7 @@ export default function PaiePage() {
                     <span className="font-bold">{fmtMoney(suggestion.expected, lang)}</span>
                   </div>
                   <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">
+                    <span className="rounded-full bg-primary-container px-2 py-0.5 text-on-primary-container">
                       {t("recent_level")} {fmtMoney(suggestion.level, lang)}
                     </span>
                     {suggestion.trendPct !== null && (
@@ -405,7 +405,7 @@ export default function PaiePage() {
                       <div key={b.month} className="flex items-center gap-2 text-xs">
                         <span className="w-16 shrink-0 capitalize text-muted">{monthLabel(b.month, lang).slice(0, 3)} {b.month.slice(2, 4)}</span>
                         <div className="h-3 flex-1 overflow-hidden rounded bg-border/40">
-                          <div className={`h-full ${isCur ? "bg-accent" : "bg-primary/60"}`} style={{ width: `${max ? (b.ca / max) * 100 : 0}%` }} />
+                          <div className={`h-full ${isCur ? "bg-accent" : "bg-gold"}`} style={{ width: `${max ? (b.ca / max) * 100 : 0}%` }} />
                         </div>
                         <span className="w-24 shrink-0 text-end">{fmtMoney(b.ca, lang)}{isCur && !pace.complete ? "*" : ""}</span>
                       </div>
@@ -512,7 +512,7 @@ export default function PaiePage() {
           </div>
           <div className="flex justify-between border-t-2 border-primary px-4 py-2.5 font-bold">
             <span>{t("total_salary")}</span>
-            <span className="text-primary">{fmtMoney(totalSalary, lang)}</span>
+            <span >{fmtMoney(totalSalary, lang)}</span>
           </div>
         </div>
 

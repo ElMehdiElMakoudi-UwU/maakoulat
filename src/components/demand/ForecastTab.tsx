@@ -89,7 +89,7 @@ export default function ForecastTab({ state, model }: { state: DemandState; mode
   return (
     <div className="space-y-4">
       {!model.dataRange && (
-        <p className="rounded-lg bg-primary/10 px-4 py-3 text-sm text-primary">{t("dm_no_data")}</p>
+        <p className="rounded-lg bg-primary-container px-4 py-3 text-sm text-on-primary-container">{t("dm_no_data")}</p>
       )}
 
       {/* Saisons à venir */}

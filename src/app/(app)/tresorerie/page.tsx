@@ -194,7 +194,7 @@ export default function TresoreriePage() {
 }
 
 function Kpi({ label, value, accent }: { label: string; value: string; accent?: "primary" | "success" | "danger" }) {
-  const color = accent === "primary" ? "text-primary" : accent === "success" ? "text-success" : accent === "danger" ? "text-danger" : "text-foreground";
+  const color = accent === "primary" ? "text-foreground" : accent === "success" ? "text-success" : accent === "danger" ? "text-danger" : "text-foreground";
   return (
     <div className="card p-4">
       <div className="text-xs font-medium text-muted">{label}</div>

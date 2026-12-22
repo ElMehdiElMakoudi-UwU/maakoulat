@@ -281,7 +281,7 @@ export default function BanquePage() {
       </div>
 
       {flash && (
-        <div className="mb-4 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm text-primary">
+        <div className="mb-4 rounded-lg bg-primary-container px-4 py-2.5 text-sm text-on-primary-container">
           {flash}
         </div>
       )}
@@ -435,7 +435,7 @@ export default function BanquePage() {
                         <select
                           value={x.kind}
                           onChange={(e) => setKind(x, e.target.value as BankTxKind)}
-                          className="rounded border border-transparent bg-transparent py-1 text-sm hover:border-border focus:border-primary focus:outline-none"
+                          className="rounded border border-transparent bg-transparent py-1 text-sm hover:border-border focus:border-focus focus:outline-none"
                         >
                           {KINDS.map((k) => (
                             <option key={k} value={k}>

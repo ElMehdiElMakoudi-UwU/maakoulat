@@ -252,7 +252,7 @@ export default function ParametresPage() {
           {statusLine && (
             <p
               className={`mb-3 rounded-lg px-3 py-2 text-sm ${
-                statusLine.ok ? "bg-primary/10 text-primary" : "bg-accent/10 text-accent"
+                statusLine.ok ? "bg-primary-container text-on-primary-container" : "bg-accent/10 text-accent"
               }`}
             >
               {statusLine.text}
@@ -302,7 +302,7 @@ export default function ParametresPage() {
               </button>
             </div>
             <div className="mt-1 flex items-center justify-between text-xs">
-              <span className={emailStatus?.passwordSet ? "text-primary" : "text-muted"}>
+              <span className={emailStatus?.passwordSet ? "text-link" : "text-muted"}>
                 {emailStatus?.passwordSet
                   ? `${t("gmail_pw_set")}${
                       emailStatus.passwordUpdatedAt
@@ -332,7 +332,7 @@ export default function ParametresPage() {
           {testMsg && (
             <p
               className={`mt-3 rounded-lg px-3 py-2 text-sm ${
-                testMsg.ok ? "bg-primary/10 text-primary" : "bg-danger/10 text-danger"
+                testMsg.ok ? "bg-primary-container text-on-primary-container" : "bg-danger/10 text-danger"
               }`}
             >
               {testMsg.text}
@@ -348,7 +348,7 @@ export default function ParametresPage() {
                   href="https://myaccount.google.com/apppasswords"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-primary underline"
+                  className="text-link underline"
                 >
                   {t("gmail_help_2")}
                 </a>
@@ -449,7 +449,7 @@ export default function ParametresPage() {
             </button>
 
             {doneAt && (
-              <p className="mt-3 rounded-lg bg-primary/10 px-3 py-2 text-sm text-primary">{t("backup_done")}</p>
+              <p className="mt-3 rounded-lg bg-primary-container px-3 py-2 text-sm text-on-primary-container">{t("backup_done")}</p>
             )}
             {doneAt && skipped.length > 0 && (
               <p className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
@@ -506,7 +506,7 @@ function SaveButton({
       >
         {state === "saving" ? t("set_saving") : t("set_save")}
       </button>
-      {state === "saved" && <span className="text-sm text-primary">{t("set_saved")}</span>}
+      {state === "saved" && <span className="text-sm text-link">{t("set_saved")}</span>}
       {state === "error" && <span className="text-sm text-danger">{t("set_save_error")}</span>}
     </>
   );

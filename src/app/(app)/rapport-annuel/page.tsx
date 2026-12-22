@@ -301,7 +301,7 @@ export default function RapportAnnuelPage() {
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Stat label={t("revenue")} value={fmtMoney(tot.ca, lang)} color="text-primary" />
+              <Stat label={t("revenue")} value={fmtMoney(tot.ca, lang)} color="text-foreground" />
               <Stat label={t("gross_profit")} value={fmtMoney(tot.profit, lang)} color="text-success" />
               <Stat label={t("total_charges")} value={fmtMoney(tot.charges, lang)} />
               <Stat label={t("net_result")} value={fmtMoney(tot.net, lang)} color={tot.net >= 0 ? "text-success" : "text-danger"} />

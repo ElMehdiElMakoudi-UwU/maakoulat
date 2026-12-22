@@ -439,7 +439,7 @@ export default function BonsCommandePage() {
             <Icon name="download" /> {t("download_pdf")}
           </button>
           <button onClick={sendEmail} disabled={sending || saving || !header.supplier_id}
-            className="btn btn-outline text-primary">
+            className="btn btn-outline">
             {sending ? t("sending_email") : <><Icon name="mail" /> {t("send_email_btn")}</>}
           </button>
           <button onClick={save} disabled={saving || sending || !header.supplier_id}
@@ -598,7 +598,7 @@ export default function BonsCommandePage() {
             </div>
             <div className="flex justify-between border-t border-border pt-1.5 text-base">
               <span className="font-bold">{t("total_ttc")}</span>
-              <span className="font-bold text-primary">{fmtMoney(editTTC, lang)}</span>
+              <span className="font-bold">{fmtMoney(editTTC, lang)}</span>
             </div>
           </div>
         </div>

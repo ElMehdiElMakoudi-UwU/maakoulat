@@ -198,11 +198,11 @@ export default function ChargesPage() {
                 <tr key={c.id} className={c.active ? "" : "opacity-40"}>
                   <td className="px-4 py-2">
                     <input defaultValue={c.label} onBlur={(e) => updateField(c, "label", e.target.value)}
-                      className="w-full min-w-32 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none" />
+                      className="w-full min-w-32 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none" />
                   </td>
                   <td className="px-4 py-2">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      c.month ? "bg-accent/15 text-accent" : "bg-primary/10 text-primary"
+                      c.month ? "bg-accent/15 text-accent" : "bg-primary-container text-on-primary-container"
                     }`}>
                       {c.month ? t("one_off_short") : t("recurring_short")}
                     </span>
@@ -216,7 +216,7 @@ export default function ChargesPage() {
                   </td>
                   <td className="px-4 py-2 text-end">
                     <input type="number" defaultValue={c.amount} onBlur={(e) => updateField(c, "amount", e.target.value)}
-                      className="w-28 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
+                      className="w-28 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                   </td>
                   <td className="whitespace-nowrap px-4 py-2 text-center">
                     <button onClick={() => toggle(c)} title="on/off" className="icon-btn">
@@ -311,7 +311,7 @@ export default function ChargesPage() {
                     <input type="number" min={0} max={100} step={0.5} defaultValue={c.rate || ""} placeholder="0"
                       disabled={ratesMissing}
                       onBlur={(e) => { if ((parseFloat(e.target.value) || 0) !== c.rate) saveRate(c.label, e.target.value); }}
-                      className="w-20 rounded border border-border bg-transparent px-2 py-1 text-end focus:border-primary focus:outline-none" /> %
+                      className="w-20 rounded border border-border bg-transparent px-2 py-1 text-end focus:border-focus focus:outline-none" /> %
                   </td>
                 </tr>
               ))}

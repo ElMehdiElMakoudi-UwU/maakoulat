@@ -272,7 +272,7 @@ export default function DashboardPage() {
                   </span>
                 )}
               </span>
-              <span className="text-primary">{t("see_schedule")}</span>
+              <span className="text-link">{t("see_schedule")}</span>
             </Link>
           )}
 
@@ -476,7 +476,7 @@ function BreakevenCard({
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div>
           <div className="text-xs text-muted">{t("breakeven_ca")}</div>
-          <div className="text-lg font-bold text-primary">{fmtMoney(be.ca, lang)}</div>
+          <div className="text-lg font-bold">{fmtMoney(be.ca, lang)}</div>
         </div>
         <div>
           <div className="text-xs text-muted">{t("breakeven_fixed")}</div>
@@ -501,7 +501,7 @@ function BreakevenCard({
 
       <div className="relative h-3 w-full overflow-hidden rounded-full bg-background">
         <div className="bar-grow h-full rounded-full transition-all"
-          style={{ width: `${fillPct}%`, background: reached ? "var(--success)" : "var(--primary)" }} />
+          style={{ width: `${fillPct}%`, background: reached ? "var(--success)" : "var(--gold)" }} />
         <div className="absolute top-0 h-full w-0.5 bg-foreground" style={{ insetInlineStart: `${markerPct}%` }} />
       </div>
       <div className="mt-1 flex flex-wrap justify-between gap-2 text-xs text-muted">
@@ -562,7 +562,7 @@ function Progress({
       </div>
       <div className="h-2.5 w-full overflow-hidden rounded-full bg-background">
         <div className="bar-grow h-full rounded-full transition-all"
-          style={{ width: `${clamped * 100}%`, background: reached ? "var(--success)" : "var(--primary)" }} />
+          style={{ width: `${clamped * 100}%`, background: reached ? "var(--success)" : "var(--gold)" }} />
       </div>
       <div className="mt-1 text-xs text-muted">{fmtMoney(current, lang)} / {fmtMoney(target, lang)}</div>
     </div>

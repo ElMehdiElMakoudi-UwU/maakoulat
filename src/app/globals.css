@@ -4,28 +4,32 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* Rôles de couleur Material 3, dérivés du vert Maakoulat */
-  --background: #f1f4f2;
+  /* Rôles de couleur Material 3, dérivés du logo : rouge #e20c18 (actions), or #f9b233 (sélection, jauges).
+     Un montant n'est jamais en rouge de marque : le rouge sur un chiffre veut dire perte ou retard. */
+  --background: #f5f4f3;
   --surface: #ffffff;
-  --foreground: #171d1a;
-  --muted: #56625c;
-  --border: #dde4e0;
-  --primary: #0b6e55;
+  --foreground: #1d1b1a;
+  --muted: #625c58;
+  --border: #e6e1dd;
+  --primary: #d80b17;
   --primary-fg: #ffffff;
-  --primary-container: #c8eedf;
-  --on-primary-container: #00382a;
-  --accent: #a85b00;
-  --danger: #ba1a1a;
+  --primary-container: #ffe3b0;
+  --on-primary-container: #442b00;
+  --link: #b80812;
+  --gold: #e39614;
+  --focus: #a86a00;
+  --accent: #a05a00;
+  --danger: #b3261e;
   --success: #15803d;
 
   /* Encre des graphiques (recharts) */
-  --ink-primary: #171d1a;
-  --ink-secondary: #56625c;
-  --ink-muted: #7f8b85;
-  --ink-grid: #dde4e0;
+  --ink-primary: #1d1b1a;
+  --ink-secondary: #625c58;
+  --ink-muted: #8a837e;
+  --ink-grid: #e6e1dd;
 
-  --elevation-1: 0 1px 2px rgb(16 32 26 / 0.06), 0 1px 3px rgb(16 32 26 / 0.05);
-  --elevation-3: 0 4px 8px rgb(16 32 26 / 0.1), 0 12px 32px rgb(16 32 26 / 0.16);
+  --elevation-1: 0 1px 2px rgb(38 28 20 / 0.06), 0 1px 3px rgb(38 28 20 / 0.05);
+  --elevation-3: 0 4px 8px rgb(38 28 20 / 0.1), 0 12px 32px rgb(38 28 20 / 0.16);
 
   /* Courbes de mouvement Material 3 */
   --ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
@@ -35,23 +39,26 @@
 }
 
 .dark {
-  --background: #0f1412;
-  --surface: #1a211e;
-  --foreground: #e0e6e2;
-  --muted: #a2aea8;
-  --border: #323b37;
-  --primary: #7fd8bb;
-  --primary-fg: #00382a;
-  --primary-container: #0a5442;
-  --on-primary-container: #c8eedf;
+  --background: #131110;
+  --surface: #1f1c1a;
+  --foreground: #ece6e2;
+  --muted: #b0a7a1;
+  --border: #3a3532;
+  --primary: #e32631;
+  --primary-fg: #ffffff;
+  --primary-container: #5a3d06;
+  --on-primary-container: #ffe3b0;
+  --link: #f9b233;
+  --gold: #f9b233;
+  --focus: #f9b233;
   --accent: #fbbc5c;
   --danger: #ffb4ab;
   --success: #7ddb95;
 
-  --ink-primary: #e0e6e2;
-  --ink-secondary: #a2aea8;
-  --ink-muted: #7f8b85;
-  --ink-grid: #323b37;
+  --ink-primary: #ece6e2;
+  --ink-secondary: #b0a7a1;
+  --ink-muted: #8a837e;
+  --ink-grid: #3a3532;
 
   --elevation-1: none;
   --elevation-3: 0 4px 8px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
@@ -69,6 +76,9 @@
   --color-primary-fg: var(--primary-fg);
   --color-primary-container: var(--primary-container);
   --color-on-primary-container: var(--on-primary-container);
+  --color-link: var(--link);
+  --color-gold: var(--gold);
+  --color-focus: var(--focus);
   --color-accent: var(--accent);
   --color-danger: var(--danger);
   --color-success: var(--success);
@@ -103,7 +113,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 
@@ -168,8 +178,8 @@
     border-color: color-mix(in srgb, var(--foreground) 50%, transparent);
   }
   .input:focus {
-    border-color: var(--primary);
-    box-shadow: inset 0 0 0 1px var(--primary);
+    border-color: var(--focus);
+    box-shadow: inset 0 0 0 1px var(--focus);
   }
 
   /* ---------- Boutons ---------- */
@@ -252,7 +262,6 @@
     background: var(--surface);
   }
   .btn-text {
-    color: var(--primary);
     padding-inline: 0.75rem;
   }
 
@@ -299,7 +308,7 @@
   }
   .segment[aria-pressed="true"] {
     background: var(--surface);
-    color: var(--primary);
+    color: var(--foreground);
     box-shadow: var(--elevation-1);
   }
   .dark .segment[aria-pressed="true"] {
@@ -478,7 +487,7 @@
 
 /* ---------- Impression / export PDF ---------- */
 @media print {
-  /* Documents papier : couleurs et police d'origine, quel que soit le thème */
+  /* Documents papier : palette claire et police Cairo, quel que soit le thème */
   :root,
   .dark {
     --background: #f6f7f9;
@@ -486,7 +495,11 @@
     --foreground: #0f172a;
     --muted: #64748b;
     --border: #e2e8f0;
-    --primary: #0d7a5f;
+    --primary: #d80b17;
+    --primary-container: #ffe3b0;
+    --on-primary-container: #442b00;
+    --link: #b80812;
+    --gold: #e39614;
     --primary-fg: #ffffff;
     --accent: #b45309;
     --danger: #dc2626;

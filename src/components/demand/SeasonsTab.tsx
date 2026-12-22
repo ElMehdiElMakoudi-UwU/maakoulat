@@ -308,8 +308,8 @@ function CoefCell({ coef, manual, onSet }: { coef: ResolvedCoef; manual: number 
         placeholder={t("dm_override")}
         onBlur={(e) => onSet(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-        className={`w-20 rounded border px-1.5 py-1 text-end text-xs focus:border-primary focus:outline-none ${
-          manual !== null ? "border-primary bg-primary/5 font-semibold" : "border-border bg-transparent"
+        className={`w-20 rounded border px-1.5 py-1 text-end text-xs focus:border-focus focus:outline-none ${
+          manual !== null ? "border-gold bg-primary-container/30 font-semibold" : "border-border bg-transparent"
         }`}
       />
       <span className="hidden text-[11px] text-muted xl:inline">{detail}</span>

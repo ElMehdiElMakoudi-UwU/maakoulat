@@ -41,7 +41,7 @@ type SortKey = "profit90" | "lastMonth" | "margin" | "trend" | "name";
 const QUADRANTS: Quadrant[] = ["star", "traffic", "potential", "review", "dormant"];
 const QUADRANT_COLOR: Record<Quadrant, string> = {
   star: "bg-success/15 text-success",
-  traffic: "bg-primary/10 text-primary",
+  traffic: "bg-primary-container text-on-primary-container",
   potential: "bg-accent/15 text-accent",
   review: "bg-background text-muted",
   dormant: "bg-danger/10 text-danger",
@@ -251,7 +251,7 @@ function ProductList({ base, onOpen }: { base: SalesBase; onOpen: (id: string) =
           <button
             key={q}
             onClick={() => setQuadrant(quadrant === q ? "all" : q)}
-            className={`card p-3 text-start transition ${quadrant === q ? "ring-2 ring-primary" : ""}`}
+            className={`card p-3 text-start transition ${quadrant === q ? "ring-2 ring-gold" : ""}`}
           >
             <div className="flex items-center justify-between">
               <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${QUADRANT_COLOR[q]}`}>{t(`pa_q_${q}`)}</span>
@@ -589,7 +589,7 @@ function PromoCard({ a, floor }: { a: ProductAnalysis; floor: number }) {
           </thead>
           <tbody className="divide-y divide-border">
             {promo.scenarios.map((x) => (
-              <tr key={x.discount} className={!x.allowed ? "opacity-40" : x.discount === promo.discount ? "bg-primary/5 font-semibold" : ""}>
+              <tr key={x.discount} className={!x.allowed ? "opacity-40" : x.discount === promo.discount ? "bg-primary-container/30 font-semibold" : ""}>
                 <td className="px-2 py-1.5">−{Math.round(x.discount * 100)}%</td>
                 <td className="px-2 py-1.5 text-end tabular-nums">{fmtMoney(x.priceTTC, lang)}</td>
                 <td className="px-2 py-1.5 text-end tabular-nums" style={{ color: x.marginRate < floor ? STATUS.critical : undefined }}>
