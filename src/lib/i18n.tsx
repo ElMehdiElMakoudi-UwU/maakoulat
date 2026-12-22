@@ -188,7 +188,7 @@ export const DICT: Dict = {
   confirm: { fr: "Confirmer", ar: "تأكيد" },
   close: { fr: "Fermer", ar: "إغلاق" },
   menu: { fr: "Menu", ar: "القائمة" },
-  daily_revenue: { fr: "Chiffre d'affaires par jour", ar: "رقم المعاملات اليومي" },
+  trip_revenue: { fr: "Chiffre d'affaires par tournée", ar: "رقم المعاملات حسب الجولة" },
   add: { fr: "Ajouter", ar: "إضافة" },
   edit: { fr: "Modifier", ar: "تعديل" },
   delete: { fr: "Supprimer", ar: "حذف" },

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import CountUp from "@/components/CountUp";
-import DailySalesChart from "@/components/DailySalesChart";
+import TripSalesChart, { type TripSales } from "@/components/TripSalesChart";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { currentMonth, fmtMoney, fmtNum, fmtPct, monthLabel, monthRange, today, ttc } from "@/lib/format";
@@ -208,15 +208,17 @@ export default function DashboardPage() {
     setEditTargets(false);
   }
 
-  // CA de chaque jour du mois (0 les jours sans vente, rien après aujourd'hui)
-  const daily = useMemo(() => {
-    const byDay = new Map<string, number>();
-    for (const s of sales)
-      byDay.set(s.sale_date, (byDay.get(s.sale_date) ?? 0) + s.quantity * ttc(s.sale_price, products[s.product_id]?.vat_rate ?? 0));
-    const [y, m] = month.split("-").map(Number);
-    const all = Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
-    return all.filter((d) => d <= today() || byDay.has(d)).map((date) => ({ date, ca: byDay.get(date) ?? 0 }));
-  }, [sales, products, month]);
+  // CA de chaque tournée du mois : une tournée = un vendeur + une date de vente
+  const tripSales = useMemo(() => {
+    const map = new Map<string, TripSales>();
+    for (const s of sales) {
+      const key = `${s.sale_date}|${s.seller_id}`;
+      const cur = map.get(key) ?? { key, date: s.sale_date, sellerId: s.seller_id, ca: 0 };
+      cur.ca += s.quantity * ttc(s.sale_price, products[s.product_id]?.vat_rate ?? 0);
+      map.set(key, cur);
+    }
+    return [...map.values()].sort((a, b) => a.key.localeCompare(b.key));
+  }, [sales, products]);
 
   const topProducts = useMemo(() => {
     const map = new Map<string, { ca: number; qty: number }>();
@@ -290,11 +292,11 @@ export default function DashboardPage() {
 
           <div className="mb-5 grid gap-5 lg:grid-cols-3">
             <div className="card p-4 lg:col-span-2">
-              <h2 className="mb-3 font-medium">{t("daily_revenue")}</h2>
+              <h2 className="mb-3 font-medium">{t("trip_revenue")}</h2>
               {sales.length === 0 ? (
                 <p className="p-6 text-center text-muted">{t("no_data")}</p>
               ) : (
-                <DailySalesChart days={daily} lang={lang} />
+                <TripSalesChart trips={tripSales} sellers={sellers} lang={lang} />
               )}
             </div>
             {/* Résultat */}
