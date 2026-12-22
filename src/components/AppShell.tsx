@@ -2,82 +2,84 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import LangToggle from "@/components/LangToggle";
 import ThemeToggle from "@/components/ThemeToggle";
+import Icon, { type IconName } from "@/components/Icon";
+import Feedback from "@/components/Feedback";
 import { COMPANY } from "@/lib/company";
 
-type NavItem = { href: string; key: string; icon: string };
-type NavGroup = { key: string; icon: string; items: NavItem[] };
+type NavItem = { href: string; key: string; icon?: IconName }; // icône au premier niveau seulement
+type NavGroup = { key: string; icon: IconName; items: NavItem[] };
 
-const DASHBOARD_ITEM: NavItem = { href: "/", key: "nav_dashboard", icon: "📊" };
+const DASHBOARD_ITEM: NavItem = { href: "/", key: "nav_dashboard", icon: "dashboard" };
 
 // Catégories repliables, par domaine métier
 const NAV_GROUPS: NavGroup[] = [
   {
     key: "nav_group_sales",
-    icon: "🧾",
+    icon: "receipt_long",
     items: [
-      { href: "/ventes", key: "nav_sales", icon: "🧾" },
-      { href: "/tournees", key: "nav_trips", icon: "🚐" },
-      { href: "/journal", key: "nav_history", icon: "📖" },
-      { href: "/clients", key: "nav_clients", icon: "👥" },
+      { href: "/ventes", key: "nav_sales" },
+      { href: "/tournees", key: "nav_trips" },
+      { href: "/journal", key: "nav_history" },
+      { href: "/clients", key: "nav_clients" },
     ],
   },
   {
     key: "nav_group_purchases",
-    icon: "🛒",
+    icon: "shopping_cart",
     items: [
-      { href: "/fournisseurs", key: "nav_suppliers", icon: "🏭" },
-      { href: "/bons-commande", key: "nav_orders", icon: "📝" },
-      { href: "/demandes-devis", key: "nav_quotes", icon: "📨" },
+      { href: "/fournisseurs", key: "nav_suppliers" },
+      { href: "/bons-commande", key: "nav_orders" },
+      { href: "/demandes-devis", key: "nav_quotes" },
     ],
   },
   {
     key: "nav_group_stock",
-    icon: "📦",
+    icon: "warehouse",
     items: [
-      { href: "/produits", key: "nav_products", icon: "📦" },
-      { href: "/inventaire", key: "nav_inventory", icon: "🗃️" },
-      { href: "/prevision", key: "nav_forecast", icon: "🔮" },
-      { href: "/flotte", key: "nav_fleet", icon: "🚚" },
+      { href: "/produits", key: "nav_products" },
+      { href: "/inventaire", key: "nav_inventory" },
+      { href: "/prevision", key: "nav_forecast" },
+      { href: "/flotte", key: "nav_fleet" },
     ],
   },
   {
     key: "nav_group_treasury",
-    icon: "💰",
+    icon: "account_balance_wallet",
     items: [
-      { href: "/tresorerie", key: "nav_treasury", icon: "💰" },
-      { href: "/banque", key: "nav_bank", icon: "🏦" },
-      { href: "/cheques", key: "nav_cheques", icon: "✍️" },
-      { href: "/credits", key: "nav_loans", icon: "🏧" },
+      { href: "/tresorerie", key: "nav_treasury" },
+      { href: "/banque", key: "nav_bank" },
+      { href: "/cheques", key: "nav_cheques" },
+      { href: "/credits", key: "nav_loans" },
     ],
   },
   {
     key: "nav_group_accounting",
-    icon: "🏛️",
+    icon: "calculate",
     items: [
-      { href: "/charges", key: "nav_charges", icon: "💸" },
-      { href: "/paie", key: "nav_payroll", icon: "👷" },
-      { href: "/tva", key: "nav_tva", icon: "🏛️" },
-      { href: "/dossier-comptable", key: "nav_dossier", icon: "🗂️" },
+      { href: "/charges", key: "nav_charges" },
+      { href: "/paie", key: "nav_payroll" },
+      { href: "/tva", key: "nav_tva" },
+      { href: "/dossier-comptable", key: "nav_dossier" },
     ],
   },
   {
     key: "nav_group_analysis",
-    icon: "📈",
+    icon: "monitoring",
     items: [
-      { href: "/analyse", key: "nav_analysis", icon: "📈" },
-      { href: "/analyse-produits", key: "nav_product_analysis", icon: "🔬" },
-      { href: "/rapports", key: "nav_reports", icon: "📄" },
-      { href: "/rapport-annuel", key: "nav_annual_report", icon: "📅" },
+      { href: "/analyse", key: "nav_analysis" },
+      { href: "/analyse-produits", key: "nav_product_analysis" },
+      { href: "/rapports", key: "nav_reports" },
+      { href: "/rapport-annuel", key: "nav_annual_report" },
     ],
   },
 ];
 
-const SETTINGS_ITEM: NavItem = { href: "/parametres", key: "nav_settings", icon: "⚙️" };
+const SETTINGS_ITEM: NavItem = { href: "/parametres", key: "nav_settings", icon: "settings" };
 
 function isActivePath(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
@@ -91,12 +93,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const drawer = useRef<HTMLDialogElement>(null);
 
   // Ferme le menu mobile quand la page change (évite d'annuler la navigation
   // en démontant le lien pendant le clic).
   useEffect(() => {
-    setMobileOpen(false);
+    drawer.current?.close();
   }, [pathname]);
 
   async function logout() {
@@ -106,69 +108,60 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     router.push("/login");
   }
 
+  const footer = (
+    <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
+      <NavLink item={SETTINGS_ITEM} active={isActivePath(pathname, SETTINGS_ITEM.href)} />
+      <div className="flex items-center gap-1">
+        <LangToggle />
+        <ThemeToggle className="ms-auto" />
+        <button onClick={logout} title={t("logout")} aria-label={t("logout")} className="icon-btn text-muted">
+          <Icon name="logout" className="rtl:rotate-180" />
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex min-h-screen">
       {/* Sidebar (desktop) */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-e border-border bg-surface p-4 md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col p-3 md:flex">
         <Brand />
-        <NavTree pathname={pathname} className="mt-6 flex-1 overflow-y-auto" />
-        <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
-          <NavLink item={SETTINGS_ITEM} active={isActivePath(pathname, SETTINGS_ITEM.href)} />
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <LangToggle />
-              <ThemeToggle />
-            </div>
-            <button
-              onClick={logout}
-              className="rounded-lg px-3 py-2 text-sm text-danger hover:bg-background"
-            >
-              {t("logout")}
-            </button>
-          </div>
-        </div>
+        <NavTree pathname={pathname} />
+        {footer}
       </aside>
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar (mobile) */}
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-surface px-4 py-3 md:hidden">
+        <header className="sticky top-0 z-20 flex items-center gap-2 bg-background px-2 py-1.5 md:hidden">
+          <button onClick={() => drawer.current?.showModal()} aria-label={t("menu")} className="icon-btn h-11 w-11 text-xl">
+            <Icon name="menu" />
+          </button>
           <Brand small />
-          <div className="flex items-center gap-2">
-            <LangToggle />
-            <ThemeToggle />
-            <button
-              onClick={() => setMobileOpen((o) => !o)}
-              aria-expanded={mobileOpen}
-              className="rounded-lg border border-border px-3 py-1.5 text-sm"
-            >
-              {mobileOpen ? "✕" : "☰"}
-            </button>
-          </div>
         </header>
 
-        {mobileOpen && (
-          <div className="border-b border-border bg-surface p-3 md:hidden">
+        {/* Un clic sur le voile (le <dialog> lui-même) ou Échap ferme le menu */}
+        <dialog
+          ref={drawer}
+          aria-label={t("menu")}
+          onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+          className="drawer md:hidden"
+        >
+          <div className="drawer-panel">
+            <Brand />
             <NavTree pathname={pathname} />
-            <div className="mt-2 flex flex-col gap-1 border-t border-border pt-2">
-              <NavLink item={SETTINGS_ITEM} active={isActivePath(pathname, SETTINGS_ITEM.href)} />
-              <button
-                onClick={logout}
-                className="rounded-lg px-3 py-2 text-start text-sm text-danger hover:bg-background"
-              >
-                {t("logout")}
-              </button>
-            </div>
+            {footer}
           </div>
-        )}
+        </dialog>
 
         <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">{children}</main>
       </div>
+      <Feedback />
     </div>
   );
 }
 
-function NavTree({ pathname, className = "" }: { pathname: string; className?: string }) {
+function NavTree({ pathname }: { pathname: string }) {
   const { t } = useI18n();
   // Un seul sous-menu ouvert à la fois ; celui de la page courante s'ouvre automatiquement
   // (Ventes par défaut, pour garder la saisie à un clic du tableau de bord).
@@ -182,44 +175,34 @@ function NavTree({ pathname, className = "" }: { pathname: string; className?: s
   }, [pathname]);
 
   return (
-    <nav className={`flex flex-col gap-1 ${className}`}>
+    <nav className="mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
       <NavLink item={DASHBOARD_ITEM} active={isActivePath(pathname, DASHBOARD_ITEM.href)} />
-
-      <div className="my-2 border-t border-border" />
 
       {NAV_GROUPS.map((group) => {
         const open = openKey === group.key;
         const hasActive = group.items.some((i) => isActivePath(pathname, i.href));
         return (
-          <div key={group.key} className="flex flex-col">
+          <div key={group.key}>
             <button
               type="button"
               onClick={() => setOpenKey(open ? null : group.key)}
               aria-expanded={open}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-start text-sm font-medium transition hover:bg-background ${
-                hasActive && !open ? "text-primary" : "text-foreground"
-              }`}
+              className={`nav-item w-full ${hasActive ? "text-primary" : ""}`}
             >
-              <span>{group.icon}</span>
+              <Icon name={group.icon} />
               <span className="flex-1">{t(group.key)}</span>
-              <span
-                className={`text-muted transition-transform ${open ? "rotate-90" : "rtl:rotate-180"}`}
-              >
-                ›
-              </span>
+              <Icon
+                name="chevron_right"
+                className={`transition-transform duration-200 ${open ? "rotate-90" : "rtl:rotate-180"}`}
+              />
             </button>
-            {open && (
-              <div className="mb-1 ms-5 mt-0.5 flex flex-col gap-0.5 border-s border-border ps-2">
+            <div className="collapse-y" data-open={open}>
+              <div className="flex flex-col gap-0.5">
                 {group.items.map((item) => (
-                  <NavLink
-                    key={item.href}
-                    item={item}
-                    active={isActivePath(pathname, item.href)}
-                    compact
-                  />
+                  <NavLink key={item.href} item={item} active={isActivePath(pathname, item.href)} />
                 ))}
               </div>
-            )}
+            </div>
           </div>
         );
       })}
@@ -227,25 +210,15 @@ function NavTree({ pathname, className = "" }: { pathname: string; className?: s
   );
 }
 
-function NavLink({
-  item,
-  active,
-  compact = false,
-}: {
-  item: NavItem;
-  active: boolean;
-  compact?: boolean;
-}) {
+function NavLink({ item, active }: { item: NavItem; active: boolean }) {
   const { t } = useI18n();
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-3 rounded-lg px-3 text-sm font-medium transition ${
-        compact ? "py-1.5" : "py-2"
-      } ${active ? "bg-primary text-primary-fg" : "text-foreground hover:bg-background"}`}
+      className={`nav-item ${item.icon ? "" : "nav-sub"}`}
     >
-      <span>{item.icon}</span>
+      {item.icon && <Icon name={item.icon} />}
       {t(item.key)}
     </Link>
   );
@@ -254,15 +227,15 @@ function NavLink({
 function Brand({ small = false }: { small?: boolean }) {
   const { t } = useI18n();
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex items-center gap-3 px-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={COMPANY.logoPath}
-        alt={t("appName")}
+        alt=""
         className={`shrink-0 rounded-lg bg-white object-contain ${small ? "h-9 w-12" : "h-11 w-14"}`}
       />
       <div className="leading-tight">
-        <div className="font-bold">{t("appName")}</div>
+        <div className="font-medium">{t("appName")}</div>
         {!small && <div className="text-xs text-muted">{t("tagline")}</div>}
       </div>
     </div>

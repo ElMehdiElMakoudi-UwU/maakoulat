@@ -21,6 +21,8 @@ import { SERIES, INK } from "@/lib/chartColors";
 import { rateMap, totalCommission } from "@/lib/commissions";
 import { totalBonuses, type BonusTier } from "@/lib/bonuses";
 import type { Charge, CommissionRate, Seller, Supplier, SupplierInvoice, SupplierPayment } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
 
 interface Prod { id: string; name: string; category: string | null; vat_rate: number }
 interface Sale { product_id: string; seller_id: string; sale_date: string; quantity: number; purchase_price: number; sale_price: number }
@@ -260,33 +262,33 @@ export default function RapportAnnuelPage() {
       {/* Barre d'outils (non imprimée) */}
       <div className="no-print mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("annual_title")}</h1>
+          <h1 className="page-title">{t("annual_title")}</h1>
           <p className="text-sm text-muted">{t("annual_hint")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select value={year} onChange={(e) => { setLoading(true); setYear(Number(e.target.value)); }}
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary">
+            className="input w-auto">
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
-          <button onClick={exportCsv} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium hover:bg-background">
-            ⬇️ {t("export_csv")}
+          <button onClick={exportCsv} className="btn btn-outline">
+            <Icon name="download" /> {t("export_csv")}
           </button>
-          <button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
-            🖨️ {t("print_pdf")}
+          <button onClick={() => window.print()} className="btn btn-primary">
+            <Icon name="print" /> {t("print_pdf")}
           </button>
         </div>
       </div>
       <p className="no-print mb-4 text-xs text-muted">{t("share_hint")}</p>
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <div className="print-area space-y-5">
           {/* En-tête + KPI */}
           <div className="card p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="text-xl font-bold">{t("annual_report_title")} {year}</h2>
+                <h2 className="text-xl font-medium">{t("annual_report_title")} {year}</h2>
                 <p className="text-sm text-muted">
                   {t("period")} : 01/01/{year} – 31/12/{year}
                   {tot.activeMonths > 0 && <> · {fmtNum(tot.activeMonths, lang)} {t("annual_active_months")}</>}
@@ -313,7 +315,7 @@ export default function RapportAnnuelPage() {
 
           {/* Graphique mensuel */}
           <div className="card p-4" dir="ltr">
-            <h2 className="font-bold" dir={lang === "ar" ? "rtl" : "ltr"}>{t("annual_monthly_chart")}</h2>
+            <h2 className="font-medium" dir={lang === "ar" ? "rtl" : "ltr"}>{t("annual_monthly_chart")}</h2>
             <div className="mt-2">
               <ResponsiveContainer width="100%" height={280}>
                 <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: 4, bottom: 4 }} barGap={2}>

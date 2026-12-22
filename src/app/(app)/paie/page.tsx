@@ -11,6 +11,9 @@ import { bonusFor, type BonusTier } from "@/lib/bonuses";
 import { shiftMonth } from "@/lib/productInsights";
 import { monthPace, monthlyCa, suggestTargets } from "@/lib/sellerTargets";
 import type { CommissionRate, Seller } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 interface Prod { id: string; name: string; category: string | null; unit: string | null }
 interface SaleRow { product_id: string; sale_date: string; quantity: number; sale_price: number }
@@ -135,7 +138,7 @@ export default function PaiePage() {
 
   async function applySuggestion() {
     if (!suggestion || !sellerId) return;
-    if (tiers.length && !confirm(t("replace_tiers_confirm"))) return;
+    if (tiers.length && !(await confirmDialog(t("replace_tiers_confirm")))) return;
     await supabase.from("seller_bonus_tiers").delete().eq("seller_id", sellerId).eq("month", month);
     const { data } = await supabase.from("seller_bonus_tiers")
       .insert(suggestion.tiers.map((x) => ({ month, seller_id: sellerId, ...x })))
@@ -193,7 +196,7 @@ export default function PaiePage() {
       {/* Contrôles (non imprimés) */}
       <div className="no-print mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("payroll_title")}</h1>
+          <h1 className="page-title">{t("payroll_title")}</h1>
           <p className="text-sm capitalize text-muted">{monthLabel(month, lang)}</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
@@ -215,8 +218,8 @@ export default function PaiePage() {
               onBlur={(e) => saveBase(e.target.value)} />
           </label>
           <button onClick={() => window.print()}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
-            🖨️ {t("print_pdf")}
+            className="btn btn-primary">
+            <Icon name="print" /> {t("print_pdf")}
           </button>
         </div>
       </div>
@@ -234,12 +237,13 @@ export default function PaiePage() {
       ) : (
         <div className="no-print card mb-4 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-bold">{t("bonus_tiers")}</h2>
-            <button onClick={copyPrevMonth} className="rounded-lg border border-border px-3 py-1.5 text-sm">
-              ⧉ {t("copy_prev_month")}
+            <h2 className="font-medium">{t("bonus_tiers")}</h2>
+            <button onClick={copyPrevMonth} className="btn btn-outline btn-sm">
+              <Icon name="content_copy" /> {t("copy_prev_month")}
             </button>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
+            <div className="min-w-0 overflow-x-auto print:overflow-visible">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-muted">
@@ -261,7 +265,7 @@ export default function PaiePage() {
                         className="w-28 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
                     </td>
                     <td className="px-2 py-1 text-center">
-                      <button onClick={() => removeTier(tier.id)} className="text-danger hover:underline">✕</button>
+                      <button onClick={() => removeTier(tier.id)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                     </td>
                   </tr>
                 ))}
@@ -270,19 +274,20 @@ export default function PaiePage() {
                 )}
                 <tr>
                   <td className="px-2 py-1.5">
-                    <input type="number" className="input w-36" placeholder={t("threshold_ca_ht")} value={tierForm.threshold}
+                    <input type="number" className="input w-28" placeholder={t("threshold_ca_ht")} value={tierForm.threshold}
                       onChange={(e) => setTierForm({ ...tierForm, threshold: e.target.value })} />
                   </td>
                   <td className="px-2 py-1.5 text-end">
-                    <input type="number" className="input w-28 text-end" placeholder={t("bonus")} value={tierForm.bonus}
+                    <input type="number" className="input w-24 text-end" placeholder={t("bonus")} value={tierForm.bonus}
                       onChange={(e) => setTierForm({ ...tierForm, bonus: e.target.value })} />
                   </td>
                   <td className="px-2 py-1.5 text-center">
-                    <button onClick={addTier} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-fg">+</button>
+                    <button onClick={addTier} aria-label={t("add")} className="icon-btn bg-primary text-primary-fg"><Icon name="add" /></button>
                   </td>
                 </tr>
               </tbody>
             </table>
+            </div>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-muted">{t("ca_ht_month")}</span>
                 <span className="font-bold">{fmtMoney(totalHt, lang)}</span></div>
@@ -306,7 +311,7 @@ export default function PaiePage() {
           {/* Suggestion + tendance */}
           <div className="mt-4 grid gap-4 border-t border-border pt-4 md:grid-cols-2">
             <div>
-              <h3 className="mb-2 text-sm font-semibold">💡 {t("suggested_targets")}</h3>
+              <h3 className="mb-2 text-sm font-medium">{t("suggested_targets")}</h3>
               {suggestion ? (
                 <>
                   <div className="mb-2 flex justify-between text-sm">
@@ -339,7 +344,7 @@ export default function PaiePage() {
                       ))}
                     </tbody>
                   </table>
-                  <button onClick={applySuggestion} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-fg">
+                  <button onClick={applySuggestion} className="btn btn-primary btn-sm">
                     {t("apply_suggestion")}
                   </button>
                   <p className="mt-2 text-xs text-muted">{t("suggestion_method")}</p>
@@ -350,7 +355,7 @@ export default function PaiePage() {
             </div>
 
             <div>
-              <h3 className="mb-2 text-sm font-semibold">📊 {pace.complete ? t("month_result") : t("month_trend")}</h3>
+              <h3 className="mb-2 text-sm font-medium">{pace.complete ? t("month_result") : t("month_trend")}</h3>
               {pace.direction && pace.projected !== null ? (
                 <div className={`mb-3 flex items-center gap-3 rounded-lg p-3 ${
                   pace.direction === "up" ? "bg-success/10 text-success" : pace.direction === "down" ? "bg-danger/10 text-danger" : "bg-border/40"
@@ -427,7 +432,7 @@ export default function PaiePage() {
 
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold">{t("payslip")}</h2>
+            <h2 className="text-lg font-medium">{t("payslip")}</h2>
             <p className="text-sm capitalize text-muted">{monthLabel(month, lang)}</p>
           </div>
           <div className="text-end">
@@ -436,10 +441,11 @@ export default function PaiePage() {
           </div>
         </div>
 
-        <h3 className="mb-2 text-sm font-semibold">{t("sales_of_month")}</h3>
+        <h3 className="mb-2 text-sm font-medium">{t("sales_of_month")}</h3>
         {loading ? (
-          <p className="p-6 text-center text-muted">{t("loading")}</p>
+          <Loading />
         ) : (
+          <div className="min-w-0 overflow-x-auto print:overflow-visible">
           <table className="mb-2 w-full text-sm">
             <thead>
               <tr className="border-b border-border text-muted">
@@ -477,6 +483,7 @@ export default function PaiePage() {
               </tr>
             </tfoot>
           </table>
+          </div>
         )}
         <p className="mb-5 text-xs text-muted">
           {seller && !earnsCommission(seller) ? t("no_commission_seller") : t("amounts_ht_note")}

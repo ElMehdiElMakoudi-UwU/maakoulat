@@ -6,6 +6,9 @@ import { useI18n } from "@/lib/i18n";
 import { currentMonth, fmtMoney, monthLabel, monthRange } from "@/lib/format";
 import { reconcileTx, unreconcileTx } from "@/lib/bankReconcile";
 import type { BankStatement, BankTransaction, BankTxKind, Supplier } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 interface ParsedTx {
   op_date: string;
@@ -178,7 +181,7 @@ export default function BanquePage() {
   }
 
   async function deleteStatement(st: BankStatement) {
-    if (!confirm(t("bank_delete_statement"))) return;
+    if (!(await confirmDialog(t("bank_delete_statement")))) return;
     // supprimer d'abord les paiements fournisseurs créés par rapprochement
     const { data: linked } = await supabase
       .from("bank_transactions")
@@ -257,7 +260,7 @@ export default function BanquePage() {
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("bank_title")}</h1>
+          <h1 className="page-title">{t("bank_title")}</h1>
           <p className="max-w-xl text-sm text-muted">{t("bank_hint")}</p>
         </div>
         <div className="flex items-center gap-3">
@@ -265,14 +268,14 @@ export default function BanquePage() {
             type="month"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary"
+            className="input w-auto"
           />
           <button
             onClick={() => fileRef.current?.click()}
             disabled={analyzing}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50"
+            className="btn btn-primary"
           >
-            {analyzing ? t("bank_analyzing") : `📄 ${t("bank_import")}`}
+            {analyzing ? t("bank_analyzing") : <><Icon name="description" /> {t("bank_import")}</>}
           </button>
         </div>
       </div>
@@ -287,7 +290,7 @@ export default function BanquePage() {
       {preview && (
         <div className="card mb-5 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-bold">
+            <h2 className="font-medium">
               {t("bank_preview")} — {preview.filename}
             </h2>
             <span
@@ -349,13 +352,13 @@ export default function BanquePage() {
             <button
               onClick={confirmImport}
               disabled={importing}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50"
+              className="btn btn-primary"
             >
               {importing ? t("bank_importing") : `${t("bank_confirm_import")} (${preview.transactions.length})`}
             </button>
             <button
               onClick={() => setPreview(null)}
-              className="rounded-lg border border-border px-4 py-2 text-sm"
+              className="btn btn-outline"
             >
               {t("cancel")}
             </button>
@@ -364,7 +367,7 @@ export default function BanquePage() {
       )}
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <>
           {/* ---------- KPIs du mois ---------- */}
@@ -393,9 +396,7 @@ export default function BanquePage() {
               <button
                 key={k}
                 onClick={() => setFilter(k)}
-                className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
-                  filter === k ? "bg-primary text-primary-fg" : "bg-surface border border-border"
-                }`}
+                aria-pressed={filter === k} className="chip"
               >
                 {lbl}
               </button>
@@ -459,10 +460,10 @@ export default function BanquePage() {
                             </span>
                             <button
                               onClick={() => unreconcile(x)}
-                              className="text-xs text-danger hover:underline"
-                            >
-                              ✕
-                            </button>
+                              title={t("bank_unlink")}
+                              aria-label={t("bank_unlink")}
+                              className="icon-btn text-danger"
+                            ><Icon name="close" /></button>
                           </div>
                         ) : (
                           <div className="flex items-center gap-1.5">
@@ -483,9 +484,10 @@ export default function BanquePage() {
                             <button
                               onClick={() => reconcile(x)}
                               disabled={!pick[x.id]}
-                              className="rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-primary-fg disabled:opacity-40"
+                              aria-label={t("confirm")}
+                              className="btn btn-primary btn-sm"
                             >
-                              ✓
+                              <Icon name="check" />
                             </button>
                           </div>
                         )}
@@ -507,7 +509,7 @@ export default function BanquePage() {
           {/* ---------- Relevés importés ---------- */}
           {statements.length > 0 && (
             <div className="mt-6">
-              <h2 className="mb-2 font-bold">{t("bank_statements")}</h2>
+              <h2 className="mb-2 font-medium">{t("bank_statements")}</h2>
               <div className="card divide-y divide-border">
                 {statements.map((st) => (
                   <div key={st.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
@@ -522,7 +524,7 @@ export default function BanquePage() {
                     </div>
                     <button
                       onClick={() => deleteStatement(st)}
-                      className="rounded-lg border border-border px-2.5 py-1 text-xs text-danger hover:bg-background"
+                      className="btn btn-outline btn-sm text-danger"
                     >
                       {t("delete")}
                     </button>

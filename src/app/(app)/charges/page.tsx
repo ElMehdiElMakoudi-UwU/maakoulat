@@ -9,6 +9,9 @@ import { chargeAppliesTo, prevMonth } from "@/lib/charges";
 import { catKey, commissionsBySeller, rateMap } from "@/lib/commissions";
 import { bonusFor, caHtBySeller, type BonusTier } from "@/lib/bonuses";
 import type { Charge, CommissionRate, Seller } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog, notify } from "@/components/Feedback";
 
 interface SaleRow { seller_id: string; product_id: string; quantity: number; sale_price: number }
 
@@ -134,11 +137,11 @@ export default function ChargesPage() {
     // de la supprimer, pour ne pas fausser les totaux des mois passés.
     const startedBefore = !c.month && (!c.start_month || c.start_month < month);
     if (startedBefore) {
-      if (!confirm(t("confirm_end_charge"))) return;
+      if (!(await confirmDialog(t("confirm_end_charge")))) return;
       const { error } = await supabase.from("charges").update({ end_month: prevMonth(month) }).eq("id", c.id);
-      if (error) { alert(error.message); return; }
+      if (error) { notify(error.message); return; }
     } else {
-      if (!confirm(t("confirm_delete"))) return;
+      if (!(await confirmDialog(t("confirm_delete")))) return;
       await supabase.from("charges").delete().eq("id", c.id);
     }
     setCharges((old) => old.filter((x) => x.id !== c.id));
@@ -148,12 +151,12 @@ export default function ChargesPage() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("charges_title")}</h1>
+          <h1 className="page-title">{t("charges_title")}</h1>
           <p className="text-sm capitalize text-muted">{monthLabel(month, lang)}</p>
         </div>
         <div className="flex items-center gap-3">
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)}
-            className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary" />
+            className="input w-auto" />
           <div className="text-end">
             <div className="text-xs text-muted">{t("total_charges")}</div>
             <div className="text-xl font-bold text-danger">{fmtMoney(total, lang)}</div>
@@ -171,15 +174,15 @@ export default function ChargesPage() {
           <option value="recurring">{t("recurring")}</option>
           <option value="one_off">{t("one_off")}</option>
         </select>
-        <button onClick={add} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
+        <button onClick={add} className="btn btn-primary">
           + {t("add_charge")}
         </button>
       </div>
 
-      <h2 className="mb-2 font-bold">{t("fixed_charges")}</h2>
-      <div className="card overflow-hidden">
+      <h2 className="mb-2 font-medium">{t("fixed_charges")}</h2>
+      <div className="card overflow-x-auto">
         {loading ? (
-          <p className="p-8 text-center text-muted">{t("loading")}</p>
+          <Loading />
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -195,7 +198,7 @@ export default function ChargesPage() {
                 <tr key={c.id} className={c.active ? "" : "opacity-40"}>
                   <td className="px-4 py-2">
                     <input defaultValue={c.label} onBlur={(e) => updateField(c, "label", e.target.value)}
-                      className="w-full rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none" />
+                      className="w-full min-w-32 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-primary focus:outline-none" />
                   </td>
                   <td className="px-4 py-2">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -215,12 +218,12 @@ export default function ChargesPage() {
                     <input type="number" defaultValue={c.amount} onBlur={(e) => updateField(c, "amount", e.target.value)}
                       className="w-28 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-primary focus:outline-none" />
                   </td>
-                  <td className="px-4 py-2 text-center">
-                    <button onClick={() => toggle(c)} title="on/off" className="me-3 text-muted hover:text-foreground">
-                      {c.active ? "🟢" : "⚪"}
+                  <td className="whitespace-nowrap px-4 py-2 text-center">
+                    <button onClick={() => toggle(c)} title="on/off" className="icon-btn">
+                      <span className={`h-2.5 w-2.5 rounded-full ${c.active ? "bg-success" : "bg-muted/40"}`} />
                     </button>
-                    <button onClick={() => remove(c)} className="text-danger hover:underline"
-                      title={!c.month && (!c.start_month || c.start_month < month) ? t("stop_charge") : t("delete")}>✕</button>
+                    <button onClick={() => remove(c)} className="icon-btn text-danger"
+                      title={!c.month && (!c.start_month || c.start_month < month) ? t("stop_charge") : t("delete")}><Icon name="close" /></button>
                   </td>
                 </tr>
               ))}
@@ -241,7 +244,7 @@ export default function ChargesPage() {
 
       {/* Commissions vendeurs (calculées) */}
       <div className="mb-2 mt-6 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-bold">{t("commissions")}</h2>
+        <h2 className="font-medium">{t("commissions")}</h2>
         <p className="text-xs text-muted">{t("commissions_hint")}</p>
       </div>
       {ratesMissing && (
@@ -298,7 +301,7 @@ export default function ChargesPage() {
         </div>
 
         <div className="card overflow-hidden">
-          <h3 className="border-b border-border px-4 py-2.5 text-sm font-semibold">{t("commission_rates")}</h3>
+          <h3 className="border-b border-border px-4 py-2.5 text-sm font-medium">{t("commission_rates")}</h3>
           <table className="w-full text-sm">
             <tbody className="divide-y divide-border">
               {categories.map((c) => (
@@ -321,7 +324,7 @@ export default function ChargesPage() {
       </div>
 
       {/* Primes sur CA (calculées) */}
-      <h2 className="mb-2 mt-6 font-bold">{t("bonuses")}</h2>
+      <h2 className="mb-2 mt-6 font-medium">{t("bonuses")}</h2>
       <div className="card overflow-hidden">
         <table className="w-full text-sm">
           <thead>

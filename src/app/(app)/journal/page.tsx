@@ -7,6 +7,8 @@ import { fetchAll } from "@/lib/demandData";
 import { useI18n } from "@/lib/i18n";
 import { currentMonth, fmtMoney, fmtNum, monthLabel, monthRange, ttc } from "@/lib/format";
 import type { Seller } from "@/lib/types";
+import Loading from "@/components/Loading";
+import Icon from "@/components/Icon";
 
 interface Row {
   sale_date: string;
@@ -77,23 +79,23 @@ export default function JournalPage() {
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("history_title")}</h1>
+          <h1 className="page-title">{t("history_title")}</h1>
           <p className="text-sm text-muted">{t("history_hint")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select value={sellerId} onChange={(e) => setSellerId(e.target.value)}
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary">
+            className="input w-auto">
             <option value="all">{t("all_sellers")}</option>
             {sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)}
-            className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary" />
+            className="input w-auto" />
         </div>
       </div>
 
       <div className="card overflow-x-auto">
         {loading ? (
-          <p className="p-8 text-center text-muted">{t("loading")}</p>
+          <Loading />
         ) : days.length === 0 ? (
           <p className="p-8 text-center text-muted">{t("no_history")}</p>
         ) : (
@@ -118,8 +120,8 @@ export default function JournalPage() {
                   <td className="px-4 py-2.5 text-end text-success">{fmtMoney(d.profit, lang)}</td>
                   <td className="px-4 py-2.5 text-end">
                     <Link href={`/ventes?seller=${d.seller_id}&date=${d.date}`}
-                      className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface">
-                      {t("edit_day")} ✏️
+                      className="btn btn-outline btn-sm hover:bg-surface">
+                      <Icon name="edit" /> {t("edit_day")}
                     </Link>
                   </td>
                 </tr>

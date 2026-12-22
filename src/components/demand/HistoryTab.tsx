@@ -16,6 +16,8 @@ import {
 } from "@/lib/historyImport";
 import type { DemandState } from "@/lib/demandData";
 import type { SalesHistory, SellerKind } from "@/lib/types";
+import Icon from "@/components/Icon";
+import { confirmDialog, notify } from "@/components/Feedback";
 
 type SetState = React.Dispatch<React.SetStateAction<DemandState | null>>;
 
@@ -100,7 +102,7 @@ export default function HistoryTab({ state, reload }: { state: DemandState; setS
         .upsert(payload.slice(i, i + 500), { onConflict: "product_id,seller_kind,period_start,period_end" });
       if (error) {
         setImporting(false);
-        return alert(error.message);
+        return notify(error.message);
       }
     }
     setImporting(false);
@@ -165,7 +167,7 @@ export default function HistoryTab({ state, reload }: { state: DemandState; setS
   }, [state.history]);
 
   async function deleteMonth(m: string) {
-    if (!confirm(t("dm_delete_month_confirm"))) return;
+    if (!(await confirmDialog(t("dm_delete_month_confirm")))) return;
     const { start, end } = monthRange(m);
     await supabase.from("sales_history").delete().gte("period_start", start).lt("period_start", end);
     await reload();
@@ -177,15 +179,15 @@ export default function HistoryTab({ state, reload }: { state: DemandState; setS
     <div className="space-y-4">
       {/* Import Excel */}
       <div className="card p-4">
-        <h2 className="mb-1 font-semibold">{t("dm_hist_import_title")}</h2>
+        <h2 className="mb-1 font-medium">{t("dm_hist_import_title")}</h2>
         <p className="mb-3 text-sm text-muted">{t("dm_hist_import_hint")}</p>
         <div className="flex flex-wrap gap-2">
           <input ref={fileRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={onFile} />
-          <button onClick={downloadTemplate} className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold">
-            ⬇️ {t("dm_download_template")}
+          <button onClick={downloadTemplate} className="btn btn-outline">
+            <Icon name="download" /> {t("dm_download_template")}
           </button>
-          <button onClick={() => fileRef.current?.click()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
-            ⬆️ {t("dm_import_file")}
+          <button onClick={() => fileRef.current?.click()} className="btn btn-primary">
+            <Icon name="upload" /> {t("dm_import_file")}
           </button>
         </div>
         {msg && <p className="mt-3 rounded-lg bg-primary/10 px-4 py-2 text-sm text-primary">{msg}</p>}
@@ -205,7 +207,7 @@ export default function HistoryTab({ state, reload }: { state: DemandState; setS
                   </span>
                 )}
               </div>
-              <button onClick={() => setParsed(null)} className="text-muted hover:underline">{t("cancel")}</button>
+              <button onClick={() => setParsed(null)} className="btn btn-text btn-sm text-muted">{t("cancel")}</button>
             </div>
 
             {parsed.errors.length > 0 && (
@@ -240,7 +242,7 @@ export default function HistoryTab({ state, reload }: { state: DemandState; setS
             )}
 
             <button onClick={confirmImport} disabled={importing || parsed.rows.length === 0}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">
+              className="btn btn-primary">
               {importing ? t("importing") : t("dm_import_confirm")}
             </button>
           </div>
@@ -250,7 +252,7 @@ export default function HistoryTab({ state, reload }: { state: DemandState; setS
 
       {/* Saisie manuelle */}
       <div className="card p-4">
-        <h2 className="mb-1 font-semibold">{t("dm_manual_title")}</h2>
+        <h2 className="mb-1 font-medium">{t("dm_manual_title")}</h2>
         <p className="mb-3 text-sm text-muted">{t("dm_manual_hint")}</p>
         <div className="mb-3 flex flex-wrap items-end gap-2">
           <label className="text-sm">
@@ -264,7 +266,7 @@ export default function HistoryTab({ state, reload }: { state: DemandState; setS
           </select>
           <input className="input w-48" placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} />
           <button onClick={saveManual} disabled={!dirty || saving}
-            className="ms-auto rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">
+            className="btn btn-primary ms-auto">
             {saving ? t("saving") : t("save")}
           </button>
         </div>
@@ -301,7 +303,7 @@ export default function HistoryTab({ state, reload }: { state: DemandState; setS
 
       {/* Couverture */}
       <div className="card overflow-x-auto p-4">
-        <h2 className="mb-2 font-semibold">{t("dm_coverage_title")}</h2>
+        <h2 className="mb-2 font-medium">{t("dm_coverage_title")}</h2>
         {coverage.length === 0 ? (
           <p className="text-sm text-muted">{t("no_data")}</p>
         ) : (
@@ -323,7 +325,7 @@ export default function HistoryTab({ state, reload }: { state: DemandState; setS
                   <td className="px-3 py-1.5 text-end tabular-nums">{fmtNum(Math.round(c.traiteur), lang)}</td>
                   <td className="px-3 py-1.5 text-end text-muted">{fmtNum(c.rows, lang)}</td>
                   <td className="px-3 py-1.5 text-end">
-                    <button onClick={() => deleteMonth(m)} className="text-danger hover:underline">✕</button>
+                    <button onClick={() => deleteMonth(m)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                   </td>
                 </tr>
               ))}

@@ -25,6 +25,9 @@ import {
   previousMonth, round2, saleModeFromLabel, splitTTC,
 } from "@/lib/compta";
 import type { BankTransaction, Client, SalesInvoice, SalesInvoiceItem, Supplier, SupplierCheque } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 interface PurchaseInvoice {
   id: string;
@@ -315,7 +318,7 @@ export default function DossierComptablePage() {
     if (error) showFlash(error.message);
   }
   async function deletePurchase(p: PurchaseInvoice) {
-    if (!confirm(t("dc_confirm_delete_row"))) return;
+    if (!(await confirmDialog(t("dc_confirm_delete_row")))) return;
     await supabase.from("purchase_invoices").delete().eq("id", p.id);
     setPurchases((old) => old.filter((x) => x.id !== p.id));
   }
@@ -374,8 +377,8 @@ export default function DossierComptablePage() {
     if (error) showFlash(error.message);
   }
   async function deleteSale(x: DossierInvoice) {
-    if (x.status === "final" && !confirm(t("dc_confirm_delete_final"))) return;
-    if (x.status !== "final" && !confirm(t("dc_confirm_delete_row"))) return;
+    if (x.status === "final" && !(await confirmDialog(t("dc_confirm_delete_final")))) return;
+    if (x.status !== "final" && !(await confirmDialog(t("dc_confirm_delete_row")))) return;
     await supabase.from("dossier_sales_invoices").delete().eq("id", x.id);
     load();
   }
@@ -404,7 +407,7 @@ export default function DossierComptablePage() {
   async function generateLines() {
     const drafts = invoices.filter((x) => x.status === "draft" && Number(x.target_ttc) > 0);
     if (!drafts.length) return;
-    if (drafts.some((x) => (itemsByInv.get(x.id)?.length ?? 0) > 0) && !confirm(t("dc_confirm_regen"))) return;
+    if (drafts.some((x) => (itemsByInv.get(x.id)?.length ?? 0) > 0) && !(await confirmDialog(t("dc_confirm_regen")))) return;
     setBusy(true);
     try {
       const avail = new Map(pool.map((l) => [l.product_id, l.qty] as const));
@@ -438,7 +441,7 @@ export default function DossierComptablePage() {
 
   async function finalizeAll() {
     const drafts = invoices.filter((x) => x.status === "draft");
-    if (!drafts.length || !confirm(t("inv_confirm_finalize"))) return;
+    if (!drafts.length || !(await confirmDialog(t("inv_confirm_finalize")))) return;
     setBusy(true);
     let n = Math.max(parseInt(startNumber, 10) || 1, (await maxInvoiceNumber(supabase)) + 1);
     for (const d of drafts) {
@@ -509,8 +512,8 @@ export default function DossierComptablePage() {
     return (
       <div>
         <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
-          <button onClick={() => setPrintAll(false)} className="rounded-lg border border-border px-4 py-2 text-sm">{t("back_to_list")}</button>
-          <button onClick={() => window.print()} className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold">🖨️ {t("print_pdf")}</button>
+          <button onClick={() => setPrintAll(false)} className="btn btn-outline">{t("back_to_list")}</button>
+          <button onClick={() => window.print()} className="btn btn-outline"><Icon name="print" /> {t("print_pdf")}</button>
         </div>
         {invoices.filter((x) => (itemsByInv.get(x.id)?.length ?? 0) > 0).map((x) => (
           <div key={x.id} className="invoice-sheet mb-6">
@@ -527,14 +530,14 @@ export default function DossierComptablePage() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("dc_title")}</h1>
+          <h1 className="page-title">{t("dc_title")}</h1>
           <p className="max-w-2xl text-sm text-muted">{t("dc_hint")}</p>
         </div>
         <div className="flex items-center gap-2">
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)}
-            className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary" />
-          <button onClick={exportRegisters} disabled={loading} className="rounded-lg border border-border px-3 py-2 text-sm">
-            ⬇️ {t("dc_export")}
+            className="input w-auto" />
+          <button onClick={exportRegisters} disabled={loading} className="btn btn-outline">
+            <Icon name="download" /> {t("dc_export")}
           </button>
         </div>
       </div>
@@ -551,7 +554,7 @@ export default function DossierComptablePage() {
           <button key={s} onClick={() => setStep(s)}
             className={`card flex items-center gap-3 p-3 text-start ${step === s ? "border-primary ring-1 ring-primary" : ""}`}>
             <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${stepDone[s] ? "bg-primary text-primary-fg" : "bg-border"}`}>
-              {stepDone[s] ? "✓" : s}
+              {stepDone[s] ? <Icon name="check" /> : s}
             </span>
             <span>
               <span className="block text-sm font-semibold">{t(`dc_step${s}`)}</span>
@@ -585,7 +588,7 @@ export default function DossierComptablePage() {
       </div>
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <>
           <p className="mb-3 text-sm capitalize text-muted">{monthLabel(month, lang)}</p>
@@ -600,10 +603,10 @@ export default function DossierComptablePage() {
             <>
               <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
                 <button onClick={importPurchases} disabled={busy || migrationMissing}
-                  className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">
+                  className="btn btn-primary">
                   {t("dc_import_cheques")} ({debitsLeft.filter((d) => isSupplierDebit(d.label, d.kind)).length})
                 </button>
-                <button onClick={addPurchaseManual} disabled={migrationMissing} className="rounded-lg border border-border px-4 py-2 text-sm">
+                <button onClick={addPurchaseManual} disabled={migrationMissing} className="btn btn-outline">
                   + {t("dc_add_manual")}
                 </button>
                 <span className="text-xs text-muted">{t("dc_step1_help")}</span>
@@ -663,7 +666,7 @@ export default function DossierComptablePage() {
                             </select>
                           </td>
                           <td className="px-2 py-1.5 text-end">
-                            <button onClick={() => deletePurchase(p)} className="text-muted hover:text-accent" title={t("delete")}>✕</button>
+                            <button onClick={() => deletePurchase(p)} className="icon-btn text-muted" title={t("delete")} aria-label={t("delete")}><Icon name="delete" /></button>
                           </td>
                         </tr>
                       );
@@ -705,7 +708,7 @@ export default function DossierComptablePage() {
                           <td className="px-2 py-1.5">{d.label}</td>
                           <td className="px-2 py-1.5 text-end whitespace-nowrap">{fmtMoney(Math.abs(Number(d.amount)), lang)}</td>
                           <td className="px-2 py-1.5 text-end">
-                            <button onClick={() => addPurchaseFromTx(d)} disabled={migrationMissing} className="rounded border border-border px-2 py-0.5 text-xs">+ {t("dc_add")}</button>
+                            <button onClick={() => addPurchaseFromTx(d)} disabled={migrationMissing} className="btn btn-outline btn-sm">+ {t("dc_add")}</button>
                           </td>
                         </tr>
                       ))}
@@ -715,7 +718,7 @@ export default function DossierComptablePage() {
               )}
 
               <div className="flex justify-end">
-                <button onClick={() => setStep(2)} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">{t("dc_next")} →</button>
+                <button onClick={() => setStep(2)} className="btn btn-primary">{t("dc_next")} <Icon name="arrow_forward" className="rtl:rotate-180" /></button>
               </div>
             </>
           )}
@@ -725,10 +728,10 @@ export default function DossierComptablePage() {
             <>
               <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
                 <button onClick={importSales} disabled={busy || migrationMissing}
-                  className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">
+                  className="btn btn-primary">
                   {t("dc_import_credits")} ({creditsLeft.length})
                 </button>
-                <button onClick={addSaleManual} disabled={migrationMissing} className="rounded-lg border border-border px-4 py-2 text-sm">+ {t("dc_add_manual")}</button>
+                <button onClick={addSaleManual} disabled={migrationMissing} className="btn btn-outline">+ {t("dc_add_manual")}</button>
                 <label className="ms-auto flex items-center gap-2 text-sm text-muted">
                   {t("inv_start_number")}
                   <input type="number" value={startNumber} dir="ltr" onChange={(e) => setStartNumber(e.target.value)}
@@ -741,12 +744,12 @@ export default function DossierComptablePage() {
               {invoices.length > 0 && (
                 <div className="card mb-4 p-4 text-sm">
                   <div className="flex flex-wrap items-center gap-3">
-                    <div className="font-semibold">⚖️ {t("dc_balance_title")}</div>
+                    <div className="font-semibold">{t("dc_balance_title")}</div>
                     <span className="text-muted">
                       {t("dc_balance_proposal")} : {fmtMoney(balance.collected, lang)} ({t("dc_vat_due")} {fmtMoney(round2(balance.collected - deductible), lang)})
                     </span>
                     <button onClick={applyBalance} disabled={busy}
-                      className="ms-auto rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">
+                      className="btn btn-primary ms-auto">
                       {t("dc_balance_apply")}
                     </button>
                   </div>
@@ -759,7 +762,7 @@ export default function DossierComptablePage() {
                       return (
                         <div key={r} className={inv > cap + 1 ? "text-accent" : "text-muted"}>
                           {t("vat")} {r}% : {t("dc_invoiced")} {fmtMoney(inv, lang)} / {t("dc_sold")} {fmtMoney(cap, lang)}
-                          {inv > cap + 1 && ` ⚠️ ${t("dc_over_sold")}`}
+                          {inv > cap + 1 && <> <Icon name="warning" /> {t("dc_over_sold")}</>}
                         </div>
                       );
                     })}
@@ -819,7 +822,7 @@ export default function DossierComptablePage() {
                               ))}
                               {![0, 20].includes(r) && <span className="text-xs">{r}%</span>}
                               {locked.has(x.id) && !fin && (
-                                <button title={t("dc_unlock")} onClick={() => setLocked((s) => { const n = new Set(s); n.delete(x.id); return n; })} className="text-xs">🔒</button>
+                                <button title={t("dc_unlock")} onClick={() => setLocked((s) => { const n = new Set(s); n.delete(x.id); return n; })} className="text-xs"><Icon name="lock" /></button>
                               )}
                             </div>
                           </td>
@@ -831,7 +834,7 @@ export default function DossierComptablePage() {
                             </select>
                           </td>
                           <td className="px-2 py-1.5 text-end">
-                            <button onClick={() => deleteSale(x)} className="text-muted hover:text-accent" title={t("delete")}>✕</button>
+                            <button onClick={() => deleteSale(x)} className="icon-btn text-muted" title={t("delete")} aria-label={t("delete")}><Icon name="delete" /></button>
                           </td>
                         </tr>
                       );
@@ -863,7 +866,7 @@ export default function DossierComptablePage() {
                           <td className="px-2 py-1.5">{d.label}</td>
                           <td className="px-2 py-1.5 text-end whitespace-nowrap">{fmtMoney(Math.abs(Number(d.amount)), lang)}</td>
                           <td className="px-2 py-1.5 text-end">
-                            <button onClick={() => addSaleFromTx(d)} className="rounded border border-border px-2 py-0.5 text-xs">+ {t("dc_add")}</button>
+                            <button onClick={() => addSaleFromTx(d)} className="btn btn-outline btn-sm">+ {t("dc_add")}</button>
                           </td>
                         </tr>
                       ))}
@@ -873,8 +876,8 @@ export default function DossierComptablePage() {
               )}
 
               <div className="flex justify-between">
-                <button onClick={() => setStep(1)} className="rounded-lg border border-border px-4 py-2 text-sm">← {t("dc_prev")}</button>
-                <button onClick={() => setStep(3)} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">{t("dc_next")} →</button>
+                <button onClick={() => setStep(1)} className="btn btn-outline"><Icon name="arrow_back" className="rtl:rotate-180" /> {t("dc_prev")}</button>
+                <button onClick={() => setStep(3)} className="btn btn-primary">{t("dc_next")} <Icon name="arrow_forward" className="rtl:rotate-180" /></button>
               </div>
             </>
           )}
@@ -884,14 +887,14 @@ export default function DossierComptablePage() {
             <>
               <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
                 <button onClick={generateLines} disabled={busy || !invoices.some((x) => x.status === "draft")}
-                  className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">
+                  className="btn btn-primary">
                   {busy ? t("inv_generating") : t("dc_generate_lines")}
                 </button>
                 {invoices.some((x) => x.status === "draft") && (
-                  <button onClick={finalizeAll} disabled={busy} className="rounded-lg border border-border px-4 py-2 text-sm font-medium">{t("inv_finalize_all")}</button>
+                  <button onClick={finalizeAll} disabled={busy} className="btn btn-outline">{t("inv_finalize_all")}</button>
                 )}
-                <button onClick={() => setPrintAll(true)} disabled={!items.length} className="rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50">
-                  🖨️ {t("dc_print_all")}
+                <button onClick={() => setPrintAll(true)} disabled={!items.length} className="btn btn-outline">
+                  <Icon name="print" /> {t("dc_print_all")}
                 </button>
                 <span className="text-xs text-muted">{t("dc_step3_help")}</span>
               </div>
@@ -929,9 +932,9 @@ export default function DossierComptablePage() {
                           <td className="px-3 py-2">{t(x.status === "final" ? "inv_status_final" : "inv_status_draft")}</td>
                           <td className="px-3 py-2 text-center whitespace-nowrap">
                             {x.status === "draft" && (
-                              <button onClick={() => openEditor(x)} className="me-2 rounded border border-border px-2 py-0.5 text-xs">{t("dc_lines")}</button>
+                              <button onClick={() => openEditor(x)} className="btn btn-outline btn-sm me-2">{t("dc_lines")}</button>
                             )}
-                            <button onClick={() => setViewId(x.id)} disabled={!n} className="rounded border border-border px-2 py-0.5 text-xs disabled:opacity-40">{t("dc_view_pdf")}</button>
+                            <button onClick={() => setViewId(x.id)} disabled={!n} className="btn btn-outline btn-sm">{t("dc_view_pdf")}</button>
                           </td>
                         </tr>
                       );
@@ -982,7 +985,7 @@ export default function DossierComptablePage() {
                             </td>
                             <td className="px-2 py-1 text-end">{fmtMoney(Number(l.quantity) * Number(l.unit_price), lang)}</td>
                             <td className="px-2 py-1 text-end">
-                              <button onClick={() => setDraftItems((d) => d.filter((_, j) => j !== i))} className="text-muted hover:text-accent">✕</button>
+                              <button onClick={() => setDraftItems((d) => d.filter((_, j) => j !== i))} className="icon-btn text-muted" aria-label={t("delete")}><Icon name="delete" /></button>
                             </td>
                           </tr>
                         );
@@ -996,7 +999,7 @@ export default function DossierComptablePage() {
                         <option key={p.product_id} value={p.product_id}>{p.name} ({t("dc_available")} {fmtNum(availFor(p.product_id), lang)})</option>
                       ))}
                     </select>
-                    <button disabled={!addProduct} className="rounded border border-border px-3 py-1.5 text-sm disabled:opacity-40"
+                    <button disabled={!addProduct} className="btn btn-outline btn-sm"
                       onClick={() => {
                         const p = pool.find((x) => x.product_id === addProduct);
                         if (!p) return;
@@ -1006,17 +1009,17 @@ export default function DossierComptablePage() {
                       {t("dc_add")}
                     </button>
                     <div className="ms-auto flex gap-2">
-                      <button onClick={() => setEditId(null)} className="rounded-lg border border-border px-4 py-2 text-sm">{t("cancel")}</button>
+                      <button onClick={() => setEditId(null)} className="btn btn-outline">{t("cancel")}</button>
                       <button onClick={saveLines}
                         disabled={draftItems.some((l) => l.product_id && Number(l.quantity) > availFor(l.product_id) + 1e-6)}
-                        className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">{t("save")}</button>
+                        className="btn btn-primary">{t("save")}</button>
                     </div>
                   </div>
                 </div>
               )}
 
               <div className="flex justify-start">
-                <button onClick={() => setStep(2)} className="rounded-lg border border-border px-4 py-2 text-sm">← {t("dc_prev")}</button>
+                <button onClick={() => setStep(2)} className="btn btn-outline"><Icon name="arrow_back" className="rtl:rotate-180" /> {t("dc_prev")}</button>
               </div>
             </>
           )}

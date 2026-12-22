@@ -12,6 +12,9 @@ import {
   CASH_KINDS, balances, cashAmount, colSign, departure, sold,
   type SellerTrip, type TripCash, type TripCashKind, type TripColumn, type TripColumnKind, type TripLine,
 } from "@/lib/trips";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 type DepotSeller = Seller & { depot_manager?: boolean };
 type Grid = Record<string, string>; // product_id -> saisie
@@ -160,7 +163,7 @@ export default function TourneesPage() {
 
   async function createTrip() {
     if (!sellerId || !newDate) return;
-    if (dirty && !confirm(t("trip_unsaved"))) return;
+    if (dirty && !(await confirmDialog(t("trip_unsaved")))) return;
     setBusy(true);
     const id = await ensureTrip(sellerId, newDate);
     setBusy(false);
@@ -168,7 +171,7 @@ export default function TourneesPage() {
   }
 
   async function deleteTrip() {
-    if (!trip || !confirm(t("trip_confirm_delete"))) return;
+    if (!trip || !(await confirmDialog(t("trip_confirm_delete")))) return;
     setBusy(true);
     const { error } = await supabase.from("seller_trips").delete().eq("id", trip.id);
     setBusy(false);
@@ -197,7 +200,7 @@ export default function TourneesPage() {
   }
 
   async function removeColumn(c: TripColumn) {
-    if (!confirm(t("trip_confirm_delete_col").replace("{col}", c.label))) return;
+    if (!(await confirmDialog(t("trip_confirm_delete_col").replace("{col}", c.label)))) return;
     const { error } = await supabase.from("seller_trip_columns").delete().eq("id", c.id);
     if (error) { setMsg(error.message); return; }
     setColumns((cs) => cs.filter((x) => x.id !== c.id));
@@ -224,7 +227,7 @@ export default function TourneesPage() {
   }
 
   async function removeCash(id: string) {
-    if (!trip || !confirm(t("confirm_delete"))) return;
+    if (!trip || !(await confirmDialog(t("confirm_delete")))) return;
     await supabase.from("seller_trip_cash").delete().eq("id", id);
     setCash((c) => c.filter((x) => x.id !== id));
     await recomputeTotals(supabase, trip.id);
@@ -303,7 +306,7 @@ export default function TourneesPage() {
   /** Clôture : quantités vendues -> ventes ; pour le responsable du dépôt, retour -> inventaire. */
   async function closeTrip() {
     if (!trip || !seller) return;
-    if (rows.some((r) => r.dep !== 0 && r.back === null) && !confirm(t("trip_missing_returns"))) return;
+    if (rows.some((r) => r.dep !== 0 && r.back === null) && !(await confirmDialog(t("trip_missing_returns")))) return;
     if (!(await save())) return;
     setBusy(true);
     const soldRows = rows.filter((r) => (r.sold ?? 0) > 0);
@@ -361,7 +364,7 @@ export default function TourneesPage() {
     )}
     <div className="no-print pb-28">
       <div className="mb-4">
-        <h1 className="text-2xl font-bold">{t("trip_title")}</h1>
+        <h1 className="page-title">{t("trip_title")}</h1>
         <p className="text-sm text-muted">{t("trip_hint")}</p>
       </div>
 
@@ -371,8 +374,8 @@ export default function TourneesPage() {
           <label className="mb-1 block text-xs font-medium text-muted">{t("seller")}</label>
           <div className="flex flex-wrap gap-1.5">
             {sellers.map((s) => (
-              <button key={s.id} onClick={() => { if (!dirty || confirm(t("trip_unsaved"))) setSellerId(s.id); }}
-                className={`rounded-lg px-3 py-2 text-sm font-medium ${sellerId === s.id ? "bg-primary text-primary-fg" : "border border-border bg-surface hover:bg-background"}`}>
+              <button key={s.id} onClick={async () => { if (!dirty || (await confirmDialog(t("trip_unsaved")))) setSellerId(s.id); }}
+                aria-pressed={sellerId === s.id} className="chip">
                 {s.name}{s.depot_manager ? " · " + t("trip_depot") : ""}
               </button>
             ))}
@@ -380,7 +383,10 @@ export default function TourneesPage() {
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-muted">{t("trip_pick")}</label>
-          <select value={tripId} onChange={(e) => { if (!dirty || confirm(t("trip_unsaved"))) setTripId(e.target.value); }}
+          <select value={tripId} onChange={async (e) => {
+              const next = e.target.value; // lu avant l'attente : React remet le select à sa valeur
+              if (!dirty || (await confirmDialog(t("trip_unsaved")))) setTripId(next);
+            }}
             className="rounded-lg border border-border bg-surface px-3 py-2">
             {trips.length === 0 && <option value="">—</option>}
             {trips.map((x) => (
@@ -394,7 +400,7 @@ export default function TourneesPage() {
             <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)}
               className="rounded-lg border border-border bg-surface px-3 py-2" />
             <button onClick={createTrip} disabled={busy || !newDate}
-              className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">
+              className="btn btn-primary">
               + {t("trip_create")}
             </button>
           </div>
@@ -402,13 +408,13 @@ export default function TourneesPage() {
         {trip && (
           <div className="ms-auto flex gap-2">
             {readOnly ? (
-              <button onClick={reopenTrip} disabled={busy} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">
-                🔓 {t("trip_reopen")}
+              <button onClick={reopenTrip} disabled={busy} className="btn btn-outline">
+                <Icon name="lock_open" /> {t("trip_reopen")}
               </button>
             ) : (
               <button onClick={deleteTrip} disabled={busy}
-                className="rounded-lg border border-danger/40 bg-surface px-3 py-2 text-sm text-danger hover:bg-danger/10">
-                🗑 {t("trip_delete")}
+                className="btn btn-outline text-danger">
+                <Icon name="delete" /> {t("trip_delete")}
               </button>
             )}
           </div>
@@ -420,32 +426,32 @@ export default function TourneesPage() {
       {!trip ? (
         <p className="p-8 text-center text-muted">{t("trip_none")}</p>
       ) : loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <>
-          {readOnly && <p className="mb-3 rounded-lg bg-success/10 px-3 py-2 text-sm text-success">✓ {t("trip_is_closed")}</p>}
+          {readOnly && <p className="mb-3 rounded-lg bg-success/10 px-3 py-2 text-sm text-success"><Icon name="check" /> {t("trip_is_closed")}</p>}
 
           {/* Barre d'outils */}
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-sm">
+            <div className="segmented">
               <button onClick={() => setOnlyFilled(false)}
-                className={`rounded-md px-3 py-1.5 font-medium ${!onlyFilled ? "bg-primary text-primary-fg" : "text-muted"}`}>{t("filter_all")}</button>
+                aria-pressed={!onlyFilled} className="segment">{t("filter_all")}</button>
               <button onClick={() => setOnlyFilled(true)}
-                className={`rounded-md px-3 py-1.5 font-medium ${onlyFilled ? "bg-primary text-primary-fg" : "text-muted"}`}>{t("trip_filled")}</button>
+                aria-pressed={onlyFilled} className="segment">{t("trip_filled")}</button>
             </div>
             {!readOnly && (
               <button onClick={() => setColForm((f) => ({ ...f, open: !f.open }))}
-                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-background">
+                className="btn btn-outline btn-sm">
                 + {t("trip_add_column")}
               </button>
             )}
             <button onClick={() => print("sortie")}
-              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-background">
-              🖨 {t("trip_sheet_out")}
+              className="btn btn-outline btn-sm">
+              <Icon name="print" /> {t("trip_sheet_out")}
             </button>
             <button onClick={() => print("calcul")}
-              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-background">
-              🖨 {t("trip_sheet_calc")}
+              className="btn btn-outline btn-sm">
+              <Icon name="print" /> {t("trip_sheet_calc")}
             </button>
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")}
               className="ms-auto w-40 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm outline-none focus:border-primary sm:w-56" />
@@ -470,7 +476,7 @@ export default function TourneesPage() {
                   placeholder={colForm.kind === "in" ? t("trip_col_in_ph") : t("trip_col_client_ph")}
                   className="rounded-lg border border-border bg-surface px-3 py-1.5" />
               )}
-              <button onClick={addColumn} className="rounded-lg bg-primary px-4 py-1.5 font-semibold text-primary-fg">{t("add")}</button>
+              <button onClick={addColumn} className="btn btn-primary btn-sm">{t("add")}</button>
             </div>
           )}
 
@@ -536,7 +542,7 @@ export default function TourneesPage() {
 
           {/* Caisse */}
           <div className="card mt-5 p-4">
-            <h2 className="mb-3 font-bold">{t("trip_cash_title")}</h2>
+            <h2 className="mb-3 font-medium">{t("trip_cash_title")}</h2>
             <table className="mb-3 w-full text-sm">
               <tbody>
                 <tr className="border-b border-border">
@@ -590,7 +596,7 @@ export default function TourneesPage() {
                     onChange={(e) => setCashForm((f) => ({ ...f, amount: e.target.value }))}
                     className="w-28 rounded-lg border border-border bg-surface px-2 py-1.5" />
                 )}
-                <button onClick={addCash} className="rounded-lg bg-primary px-4 py-1.5 font-semibold text-primary-fg">+ {t("trip_add_line")}</button>
+                <button onClick={addCash} className="btn btn-primary btn-sm">+ {t("trip_add_line")}</button>
               </div>
             )}
 
@@ -603,7 +609,7 @@ export default function TourneesPage() {
           </div>
 
           {/* Barre fixe */}
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 backdrop-blur md:ms-60">
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface md:ms-64">
             <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 p-3 md:px-6">
               <div>
                 <div className="text-xs text-muted">{t("trip_sales_total")}</div>
@@ -616,12 +622,12 @@ export default function TourneesPage() {
               {!readOnly && (
                 <div className="ms-auto flex gap-2">
                   <button onClick={save} disabled={busy}
-                    className="rounded-lg border border-primary px-5 py-2.5 font-semibold text-primary disabled:opacity-60">
+                    className="btn btn-outline text-primary">
                     {busy ? t("saving") : t("save")}{dirty ? " •" : ""}
                   </button>
                   <button onClick={closeTrip} disabled={busy}
-                    className="rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-fg disabled:opacity-60">
-                    ✓ {t("trip_close")}
+                    className="btn btn-primary">
+                    <Icon name="check" /> {t("trip_close")}
                   </button>
                 </div>
               )}

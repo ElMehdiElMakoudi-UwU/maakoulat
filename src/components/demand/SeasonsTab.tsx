@@ -8,6 +8,8 @@ import { SELLER_KINDS, type DemandModel, type ResolvedCoef } from "@/lib/demandF
 import type { DemandState } from "@/lib/demandData";
 import type { DemandCoefficient, DemandSeason, DemandSeasonPeriod, SellerKind } from "@/lib/types";
 import { CoefBadge } from "./ForecastTab";
+import Icon from "@/components/Icon";
+import { confirmDialog, notify } from "@/components/Feedback";
 
 type SetState = React.Dispatch<React.SetStateAction<DemandState | null>>;
 type Scope = { product_id: string | null; category: string | null };
@@ -34,7 +36,7 @@ export default function SeasonsTab({ state, model, setState }: { state: DemandSt
     if (!name) return;
     const sort_order = state.seasons.reduce((m, s) => Math.max(m, s.sort_order), 0) + 1;
     const { data, error } = await supabase.from("demand_seasons").insert({ name, lead_days: 0, sort_order }).select("*").single();
-    if (error || !data) return alert(error?.message);
+    if (error || !data) return notify(error?.message);
     setState((s) => s && { ...s, seasons: [...s.seasons, data as DemandSeason] });
     setSelected((data as DemandSeason).id);
     setNewName("");
@@ -47,7 +49,7 @@ export default function SeasonsTab({ state, model, setState }: { state: DemandSt
   }
 
   async function deleteSeason() {
-    if (!season || !confirm(t("dm_delete_season_confirm"))) return;
+    if (!season || !(await confirmDialog(t("dm_delete_season_confirm")))) return;
     await supabase.from("demand_seasons").delete().eq("id", season.id);
     setState(
       (s) =>
@@ -70,7 +72,7 @@ export default function SeasonsTab({ state, model, setState }: { state: DemandSt
       .insert({ season_id: season.id, start_date: newPeriod.start, end_date: end })
       .select("*")
       .single();
-    if (error || !data) return alert(error?.message);
+    if (error || !data) return notify(error?.message);
     setState((s) => s && { ...s, periods: [...s.periods, data as DemandSeasonPeriod] });
     setNewPeriod({ start: "", end: "" });
   }
@@ -83,7 +85,7 @@ export default function SeasonsTab({ state, model, setState }: { state: DemandSt
   }
 
   async function deletePeriod(p: DemandSeasonPeriod) {
-    if (!confirm(t("confirm_delete"))) return;
+    if (!(await confirmDialog(t("confirm_delete")))) return;
     await supabase.from("demand_season_periods").delete().eq("id", p.id);
     setState((s) => s && { ...s, periods: s.periods.filter((x) => x.id !== p.id) });
   }
@@ -148,15 +150,14 @@ export default function SeasonsTab({ state, model, setState }: { state: DemandSt
     <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
       {/* Liste des saisons */}
       <div className="card h-fit p-3">
-        <h2 className="mb-2 px-1 font-semibold">{t("dm_seasons")}</h2>
+        <h2 className="mb-2 px-1 font-medium">{t("dm_seasons")}</h2>
         <div className="flex flex-col gap-1">
           {state.seasons.map((s) => (
             <button
               key={s.id}
               onClick={() => setSelected(s.id)}
-              className={`rounded-lg px-3 py-2 text-start text-sm font-medium ${
-                s.id === selected ? "bg-primary text-primary-fg" : "hover:bg-background"
-              }`}
+              aria-current={s.id === selected ? "page" : undefined}
+              className="nav-item"
             >
               {s.name}
             </button>
@@ -165,7 +166,7 @@ export default function SeasonsTab({ state, model, setState }: { state: DemandSt
         <div className="mt-3 flex gap-1.5 border-t border-border pt-3">
           <input className="input" placeholder={t("dm_season_name")} value={newName}
             onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addSeason()} />
-          <button onClick={addSeason} title={t("dm_add_season")} className="rounded-lg bg-primary px-3 text-sm font-semibold text-primary-fg">+</button>
+          <button onClick={addSeason} title={t("dm_add_season")} className="btn btn-primary">+</button>
         </div>
       </div>
 
@@ -184,11 +185,11 @@ export default function SeasonsTab({ state, model, setState }: { state: DemandSt
                 <input key={season.id} className="input w-28" type="number" min={0} max={60} defaultValue={season.lead_days}
                   onBlur={(e) => updateSeason({ lead_days: Math.max(0, parseInt(e.target.value) || 0) })} />
               </label>
-              <button onClick={deleteSeason} className="ms-auto text-sm text-danger hover:underline">✕ {t("dm_delete_season")}</button>
+              <button onClick={deleteSeason} className="btn btn-text btn-sm ms-auto text-danger"><Icon name="delete" /> {t("dm_delete_season")}</button>
             </div>
             <p className="mb-3 text-xs text-muted">{t("dm_lead_hint")}</p>
 
-            <h3 className="mb-2 text-sm font-semibold">{t("dm_periods")}</h3>
+            <h3 className="mb-2 text-sm font-medium">{t("dm_periods")}</h3>
             {season.auto_kind && <p className="mb-2 text-xs text-muted">{t("dm_auto_dates")}</p>}
             <div className="flex flex-wrap gap-2">
               {periods.map((p) => (
@@ -198,7 +199,7 @@ export default function SeasonsTab({ state, model, setState }: { state: DemandSt
                   <span className="text-muted">→</span>
                   <input type="date" className="bg-transparent text-sm" defaultValue={p.end_date}
                     onBlur={(e) => updatePeriod(p, { end_date: e.target.value })} />
-                  <button onClick={() => deletePeriod(p)} className="px-1 text-danger">✕</button>
+                  <button onClick={() => deletePeriod(p)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                 </div>
               ))}
             </div>
@@ -208,7 +209,7 @@ export default function SeasonsTab({ state, model, setState }: { state: DemandSt
               <span className="text-muted">→</span>
               <input type="date" className="input w-auto" value={newPeriod.end}
                 onChange={(e) => setNewPeriod({ ...newPeriod, end: e.target.value })} />
-              <button onClick={addPeriod} disabled={!newPeriod.start} className="text-sm font-medium text-primary hover:underline disabled:opacity-50">
+              <button onClick={addPeriod} disabled={!newPeriod.start} className="btn btn-text btn-sm">
                 {t("dm_add_period")}
               </button>
             </div>
@@ -216,7 +217,7 @@ export default function SeasonsTab({ state, model, setState }: { state: DemandSt
 
           {/* Coefficients */}
           <div className="card p-4">
-            <h3 className="mb-1 font-semibold">{t("dm_coefficients")}</h3>
+            <h3 className="mb-1 font-medium">{t("dm_coefficients")}</h3>
             <p className="mb-3 text-xs text-muted">{t("dm_coef_hint")}</p>
             {!hasEvidence && (
               <p className="mb-3 rounded-lg bg-accent/10 px-3 py-2 text-sm">{t("dm_no_evidence")}</p>

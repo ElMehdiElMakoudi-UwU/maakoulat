@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { fmtNum } from "@/lib/format";
 import type { Client } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 const emptyForm = {
   name: "",
@@ -118,7 +121,7 @@ export default function ClientsPage() {
   }
 
   async function remove(c: Client) {
-    if (!confirm(t("confirm_delete_client"))) return;
+    if (!(await confirmDialog(t("confirm_delete_client")))) return;
     await supabase.from("clients").delete().eq("id", c.id);
     await load();
   }
@@ -133,12 +136,12 @@ export default function ClientsPage() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("clients_title")}</h1>
+          <h1 className="page-title">{t("clients_title")}</h1>
           <p className="max-w-xl text-sm text-muted">{t("clients_hint")}</p>
         </div>
         <button
           onClick={openAdd}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg hover:opacity-90"
+          className="btn btn-primary"
         >
           + {t("add_client")}
         </button>
@@ -207,11 +210,11 @@ export default function ClientsPage() {
             </label>
           </div>
           <div className="mt-3 flex gap-2">
-            <button onClick={save} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
+            <button onClick={save} className="btn btn-primary">
               {t("save")}
             </button>
             <button onClick={() => { setFormOpen(false); setEditingId(null); }}
-              className="rounded-lg border border-border px-4 py-2 text-sm">
+              className="btn btn-outline">
               {t("cancel")}
             </button>
           </div>
@@ -219,7 +222,7 @@ export default function ClientsPage() {
       )}
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : visible.length === 0 ? (
         <div className="card p-8 text-center text-muted">{t("no_clients")}</div>
       ) : (
@@ -256,11 +259,11 @@ export default function ClientsPage() {
                     </button>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-center">
-                    <button onClick={() => toggleField(c, "active")} title="on/off" className="me-3 text-muted hover:text-foreground">
-                      {c.active ? "🟢" : "⚪"}
+                    <button onClick={() => toggleField(c, "active")} title="on/off" className="icon-btn">
+                      <span className={`h-2.5 w-2.5 rounded-full ${c.active ? "bg-success" : "bg-muted/40"}`} />
                     </button>
-                    <button onClick={() => openEdit(c)} className="me-3 text-xs hover:underline">{t("edit")}</button>
-                    <button onClick={() => remove(c)} className="text-danger hover:underline">✕</button>
+                    <button onClick={() => openEdit(c)} className="btn btn-text btn-sm">{t("edit")}</button>
+                    <button onClick={() => remove(c)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                   </td>
                 </tr>
               ))}

@@ -9,6 +9,9 @@ import { generateInvoices, invoiceTotals, type PoolLine } from "@/lib/ventilatio
 import type { Client, SalesInvoice, SalesInvoiceItem } from "@/lib/types";
 import InvoiceDoc from "@/components/InvoiceDoc";
 import { maxInvoiceNumber } from "@/lib/invoiceNumbers";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 interface SaleRow {
   product_id: string;
@@ -165,7 +168,7 @@ export default function FacturesPage() {
 
   // ---------- Génération ----------
   async function generate() {
-    if (invoices.length && !confirm(t("inv_confirm_regen"))) return;
+    if (invoices.length && !(await confirmDialog(t("inv_confirm_regen")))) return;
     setGenerating(true);
     try {
       if (invoices.length) await supabase.from("sales_invoices").delete().in("id", invoices.map((x) => x.id));
@@ -227,7 +230,7 @@ export default function FacturesPage() {
 
   async function finalizeAll() {
     const drafts = invoices.filter((x) => x.status === "draft").sort((a, b) => (a.created_at! < b.created_at! ? -1 : 1));
-    if (!drafts.length || !confirm(t("inv_confirm_finalize"))) return;
+    if (!drafts.length || !(await confirmDialog(t("inv_confirm_finalize")))) return;
     const maxExisting = await maxInvoiceNumber(supabase);
     let n = Math.max(parseInt(startNumber, 10) || 1, maxExisting + 1);
     for (const d of drafts) {
@@ -242,7 +245,7 @@ export default function FacturesPage() {
   }
 
   async function deleteInvoice(id: string) {
-    if (!confirm(t("inv_delete"))) return;
+    if (!(await confirmDialog(t("inv_delete")))) return;
     await supabase.from("sales_invoices").delete().eq("id", id);
     if (editId === id) setEditId(null);
     await load();
@@ -309,14 +312,14 @@ export default function FacturesPage() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("invoices_title")}</h1>
+          <h1 className="page-title">{t("invoices_title")}</h1>
           <p className="max-w-xl text-sm text-muted">{t("invoices_hint")}</p>
         </div>
         <input
           type="month"
           value={month}
           onChange={(e) => setMonth(e.target.value)}
-          className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary"
+          className="input w-auto"
         />
       </div>
 
@@ -327,7 +330,7 @@ export default function FacturesPage() {
       )}
 
       {loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <>
           <p className="mb-3 text-sm capitalize text-muted">{monthLabel(month, lang)}</p>
@@ -341,7 +344,7 @@ export default function FacturesPage() {
                 <button
                   onClick={generate}
                   disabled={generating}
-                  className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50"
+                  className="btn btn-primary"
                 >
                   {generating
                     ? t("inv_generating")
@@ -352,7 +355,7 @@ export default function FacturesPage() {
                 {invoices.some((x) => x.status === "draft") && (
                   <button
                     onClick={finalizeAll}
-                    className="rounded-lg border border-border px-4 py-2 text-sm font-medium"
+                    className="btn btn-outline"
                   >
                     {t("inv_finalize_all")}
                   </button>
@@ -425,18 +428,16 @@ export default function FacturesPage() {
                               </span>
                             </td>
                             <td className="whitespace-nowrap px-3 py-2 text-center">
-                              <button onClick={() => openEditor(inv)} className="me-2 text-xs hover:underline">
+                              <button onClick={() => openEditor(inv)} className="btn btn-text btn-sm">
                                 {t("inv_edit_lines")}
                               </button>
-                              <button onClick={() => setViewId(inv.id)} className="me-2 text-xs hover:underline">
+                              <button onClick={() => setViewId(inv.id)} className="btn btn-text btn-sm">
                                 {t("inv_view")}
                               </button>
                               <button
                                 onClick={() => deleteInvoice(inv.id)}
-                                className="text-xs text-danger hover:underline"
-                              >
-                                ✕
-                              </button>
+                                className="icon-btn text-danger"
+                              aria-label={t("delete")}><Icon name="delete" /></button>
                             </td>
                           </tr>
                         );
@@ -450,7 +451,7 @@ export default function FacturesPage() {
               {editingInv && (
                 <div className="card mb-5 p-4">
                   <div className="mb-2 flex items-center justify-between">
-                    <h2 className="font-bold">
+                    <h2 className="font-medium">
                       {t("inv_edit_lines")} — {editingInv.client_name}
                     </h2>
                     <span className="text-sm text-muted">
@@ -520,10 +521,8 @@ export default function FacturesPage() {
                               <td className="px-2 py-1.5 text-end">
                                 <button
                                   onClick={() => setDraftItems((d) => d.filter((_, i) => i !== idx))}
-                                  className="text-danger"
-                                >
-                                  ✕
-                                </button>
+                                  className="icon-btn text-danger"
+                                aria-label={t("delete")}><Icon name="delete" /></button>
                               </td>
                             </tr>
                           );
@@ -587,13 +586,13 @@ export default function FacturesPage() {
                         disabled={draftItems.some(
                           (l) => l.product_id && Number(l.quantity) > availFor(l.product_id).max + 1e-6
                         )}
-                        className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50"
+                        className="btn btn-primary"
                       >
                         {t("inv_save_lines")}
                       </button>
                       <button
                         onClick={() => setEditId(null)}
-                        className="rounded-lg border border-border px-4 py-2 text-sm"
+                        className="btn btn-outline"
                       >
                         {t("cancel")}
                       </button>
@@ -605,7 +604,7 @@ export default function FacturesPage() {
               {/* ---------- Contrôle mensuel ---------- */}
               {invoices.length > 0 && (
                 <div>
-                  <h2 className="mb-2 font-bold">{t("inv_control")}</h2>
+                  <h2 className="mb-2 font-medium">{t("inv_control")}</h2>
                   <div className="card overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>

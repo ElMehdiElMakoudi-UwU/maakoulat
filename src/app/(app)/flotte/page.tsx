@@ -7,13 +7,16 @@ import { fmtDays, fmtMoney, fmtNum, today } from "@/lib/format";
 import { ADMIN_KINDS, buildReminders, currentMileage, vehicleStats, type Reminder } from "@/lib/fleet";
 import TripPlanner from "@/components/fleet/TripPlanner";
 import type { Vehicle, VehicleLog, VehicleLogKind } from "@/lib/types";
+import Icon, { type IconName } from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 const fmtDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
 const LOG_KINDS: VehicleLogKind[] = ["fuel", "oil", "tires", "brakes", "repair", "other"];
-const KIND_ICON: Record<string, string> = {
-  fuel: "⛽", oil: "🛢️", tires: "🛞", brakes: "🛑", repair: "🔧", other: "📌",
-  insurance: "🛡️", vignette: "🏷️", inspection: "🔍", onssa: "🧪",
+const KIND_ICON: Record<string, IconName> = {
+  fuel: "local_gas_station", oil: "oil_barrel", tires: "tire_repair", brakes: "do_not_disturb_on", repair: "build", other: "assignment",
+  insurance: "shield", vignette: "sell", inspection: "fact_check", onssa: "science",
 };
 
 const EMPTY_VEHICLE = {
@@ -142,7 +145,7 @@ export default function FlottePage() {
   }
 
   async function removeVehicle(v: Vehicle) {
-    if (!confirm(t("fl_confirm_delete_vehicle"))) return;
+    if (!(await confirmDialog(t("fl_confirm_delete_vehicle")))) return;
     await supabase.from("vehicles").delete().eq("id", v.id);
     await load();
   }
@@ -184,7 +187,7 @@ export default function FlottePage() {
   }
 
   async function removeLog(l: VehicleLog) {
-    if (!confirm(t("confirm_delete"))) return;
+    if (!(await confirmDialog(t("confirm_delete")))) return;
     await supabase.from("vehicle_logs").delete().eq("id", l.id);
     await load();
   }
@@ -218,12 +221,12 @@ export default function FlottePage() {
     return parts.join(" · ");
   }
 
-  if (loading) return <p className="p-8 text-center text-muted">{t("loading")}</p>;
+  if (loading) return <Loading />;
 
   if (missingTable) {
     return (
       <div>
-        <h1 className="mb-4 text-2xl font-bold">{t("fl_title")}</h1>
+        <h1 className="page-title mb-4">{t("fl_title")}</h1>
         <div className="rounded-xl border border-accent/40 bg-accent/5 px-4 py-3 text-sm">{t("fl_missing_table")}</div>
       </div>
     );
@@ -235,7 +238,7 @@ export default function FlottePage() {
   return (
     <div>
       <div className="mb-5">
-        <h1 className="text-2xl font-bold">{t("fl_title")}</h1>
+        <h1 className="page-title">{t("fl_title")}</h1>
         <p className="text-sm text-muted">{t("fl_subtitle")}</p>
       </div>
 
@@ -250,17 +253,17 @@ export default function FlottePage() {
       {/* Rappels urgents */}
       {urgent.length > 0 && (
         <div className="card mb-5 p-4">
-          <h2 className="mb-2 font-bold">🔔 {t("fl_reminders")}</h2>
+          <h2 className="mb-2 font-medium">{t("fl_reminders")}</h2>
           <div className="flex flex-col divide-y divide-border">
             {urgent.map((r, i) => (
               <div key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                 <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${r.level === "overdue" ? "bg-danger" : "bg-accent"}`} />
-                <span>{KIND_ICON[r.kind]} <b>{t(`fl_kind_${r.kind}`)}</b></span>
+                <span><Icon name={KIND_ICON[r.kind]} /> <b>{t(`fl_kind_${r.kind}`)}</b></span>
                 {r.step != null && <StepBadge step={r.step} />}
                 <span className="text-muted">{vehicleName(r.vehicleId)}</span>
                 <span className={r.level === "overdue" ? "font-semibold text-danger" : "text-accent"}>{reminderText(r)}</span>
                 {r.dueDate && <span className="text-xs text-muted"><bdi dir="ltr">{fmtDate(r.dueDate)}</bdi></span>}
-                <button onClick={() => handleReminder(r)} className="ms-auto text-xs text-primary hover:underline">
+                <button onClick={() => handleReminder(r)} className="btn btn-text btn-sm ms-auto">
                   {ADMIN_KINDS.includes(r.kind) ? t("fl_renew") : t("fl_record_done")}
                 </button>
               </div>
@@ -284,13 +287,13 @@ export default function FlottePage() {
           {!showVehicleForm ? (
             <div>
               <button onClick={() => { setShowVehicleForm(true); setEditingVehicle(null); setVForm(EMPTY_VEHICLE); }}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
+                className="btn btn-primary">
                 + {t("fl_add_vehicle")}
               </button>
             </div>
           ) : (
             <div className="card p-4">
-              <h2 className="mb-3 font-bold">{editingVehicle ? t("fl_edit_vehicle") : t("fl_add_vehicle")}</h2>
+              <h2 className="mb-3 font-medium">{editingVehicle ? t("fl_edit_vehicle") : t("fl_add_vehicle")}</h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Field label={t("fl_name")}><input className="input" value={vForm.name} onChange={(e) => setVForm({ ...vForm, name: e.target.value })} placeholder="Camion Isuzu" /></Field>
                 <Field label={t("fl_plate")}><input className="input" value={vForm.plate} onChange={(e) => setVForm({ ...vForm, plate: e.target.value })} /></Field>
@@ -306,7 +309,7 @@ export default function FlottePage() {
                 <Field label={t("fl_mileage")}><input type="number" min={0} className="input" value={vForm.mileage_km} onChange={(e) => setVForm({ ...vForm, mileage_km: e.target.value })} /></Field>
                 <Field label={t("fl_driver")}><input className="input" value={vForm.driver} onChange={(e) => setVForm({ ...vForm, driver: e.target.value })} /></Field>
 
-                <div className="mt-2 text-sm font-semibold text-muted sm:col-span-2 lg:col-span-4">🛡️ {t("fl_kind_insurance")} · 🏷️ {t("fl_kind_vignette")} · 🔍 {t("fl_kind_inspection")} · 🧪 {t("fl_kind_onssa")}</div>
+                <div className="mt-2 text-sm font-semibold text-muted sm:col-span-2 lg:col-span-4">{t("fl_kind_insurance")} · {t("fl_kind_vignette")} · {t("fl_kind_inspection")} · <Icon name="science" /> {t("fl_kind_onssa")}</div>
                 <Field label={t("fl_insurer")}><input className="input" value={vForm.insurer} onChange={(e) => setVForm({ ...vForm, insurer: e.target.value })} /></Field>
                 <Field label={t("fl_policy")}><input className="input" value={vForm.insurance_policy} onChange={(e) => setVForm({ ...vForm, insurance_policy: e.target.value })} /></Field>
                 <Field label={t("fl_insurance_expiry")}><input type="date" className="input" value={vForm.insurance_expiry} onChange={(e) => setVForm({ ...vForm, insurance_expiry: e.target.value })} /></Field>
@@ -324,11 +327,11 @@ export default function FlottePage() {
               </div>
               <div className="mt-4 flex gap-2">
                 <button onClick={saveVehicle} disabled={!canSaveVehicle}
-                  className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">
+                  className="btn btn-primary">
                   {editingVehicle ? t("save") : t("add")}
                 </button>
                 <button onClick={() => { setShowVehicleForm(false); setEditingVehicle(null); setVForm(EMPTY_VEHICLE); }}
-                  className="rounded-lg border border-border px-4 py-2 text-sm">{t("cancel")}</button>
+                  className="btn btn-outline">{t("cancel")}</button>
               </div>
             </div>
           )}
@@ -344,11 +347,11 @@ export default function FlottePage() {
                   <div key={v.id} className={`card p-4 ${v.status === "inactive" ? "opacity-60" : ""}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-lg font-bold">🚚 {v.name || v.plate}</div>
+                        <div className="text-lg font-bold">{v.name || v.plate}</div>
                         <div className="text-sm text-muted">
                           {[v.plate, v.model, v.year, t(v.fuel_type === "diesel" ? "fl_diesel" : "fl_essence")].filter(Boolean).join(" · ")}
                         </div>
-                        {v.driver && <div className="text-sm">👤 {v.driver}</div>}
+                        {v.driver && <div className="text-sm"><Icon name="person" /> {v.driver}</div>}
                       </div>
                       <div className="text-end text-sm">
                         <div className="font-semibold"><bdi dir="ltr">{fmtNum(currentMileage(v, logs), lang)} km</bdi></div>
@@ -363,7 +366,7 @@ export default function FlottePage() {
                       {vr.map((r, i) => (
                         <div key={i} className="flex items-center gap-2">
                           <span className={`h-2 w-2 rounded-full ${r.level === "overdue" ? "bg-danger" : r.level === "soon" ? "bg-accent" : "bg-success"}`} />
-                          <span className="flex-1">{KIND_ICON[r.kind]} {t(`fl_kind_${r.kind}`)} {r.step != null && <StepBadge step={r.step} />}</span>
+                          <span className="flex-1"><Icon name={KIND_ICON[r.kind]} /> {t(`fl_kind_${r.kind}`)} {r.step != null && <StepBadge step={r.step} />}</span>
                           <span className={`text-xs ${r.level === "overdue" ? "text-danger" : r.level === "soon" ? "text-accent" : "text-muted"}`}>
                             {r.dueDate ? <bdi dir="ltr">{fmtDate(r.dueDate)}</bdi> : null}
                             {r.dueDate && r.dueKm != null ? " · " : ""}
@@ -378,18 +381,18 @@ export default function FlottePage() {
                       <div><div className="text-muted">{t("fl_maintenance_12m")}</div><div className="font-semibold">{fmtMoney(Math.round(s.maintenance12m), lang)}</div></div>
                       <div><div className="text-muted">{t("fl_cost_per_km")}</div><div className="font-semibold">{s.costPerKm != null ? fmtMoney(s.costPerKm, lang) : "—"}</div></div>
                     </div>
-                    {v.insurer && <div className="mt-2 text-xs text-muted">🛡️ {v.insurer}{v.insurance_policy && ` · ${v.insurance_policy}`}{Number(v.insurance_cost) > 0 && ` · ${fmtMoney(Number(v.insurance_cost), lang)}/${t("fl_year_short")}`}</div>}
-                    {v.onssa_number && <div className="mt-1 text-xs text-muted">🧪 ONSSA · {v.onssa_number}{Number(v.onssa_cost) > 0 && ` · ${fmtMoney(Number(v.onssa_cost), lang)}/${t("fl_year_short")}`}</div>}
+                    {v.insurer && <div className="mt-2 text-xs text-muted"><Icon name="shield" /> {v.insurer}{v.insurance_policy && ` · ${v.insurance_policy}`}{Number(v.insurance_cost) > 0 && ` · ${fmtMoney(Number(v.insurance_cost), lang)}/${t("fl_year_short")}`}</div>}
+                    {v.onssa_number && <div className="mt-1 text-xs text-muted"><Icon name="science" /> ONSSA · {v.onssa_number}{Number(v.onssa_cost) > 0 && ` · ${fmtMoney(Number(v.onssa_cost), lang)}/${t("fl_year_short")}`}</div>}
                     {v.note && <div className="mt-1 text-xs text-muted">{v.note}</div>}
 
                     <div className="mt-3 flex flex-wrap gap-3 text-xs">
                       <button onClick={() => { setTab("logs"); setLogFilter(v.id); setLForm({ ...EMPTY_LOG, vehicle_id: v.id, log_date: todayStr }); }}
-                        className="text-primary hover:underline">{t("fl_journal")}</button>
-                      <button onClick={() => editVehicle(v)} className="hover:underline">{t("edit")}</button>
-                      <button onClick={() => toggleVehicle(v)} className="text-muted hover:underline">
+                        className="btn btn-text btn-sm">{t("fl_journal")}</button>
+                      <button onClick={() => editVehicle(v)} className="btn btn-text btn-sm">{t("edit")}</button>
+                      <button onClick={() => toggleVehicle(v)} className="btn btn-text btn-sm text-muted">
                         {v.status === "active" ? t("fl_deactivate") : t("fl_activate")}
                       </button>
-                      <button onClick={() => removeVehicle(v)} className="text-danger hover:underline">{t("delete")}</button>
+                      <button onClick={() => removeVehicle(v)} className="btn btn-text btn-sm text-danger">{t("delete")}</button>
                     </div>
                   </div>
                 );
@@ -402,7 +405,7 @@ export default function FlottePage() {
       {tab === "logs" && (
         <div className="grid gap-5 lg:grid-cols-3">
           <div className="card p-4 lg:col-span-1">
-            <h2 className="mb-3 font-bold">{editingLog ? t("fl_edit_entry") : t("fl_add_entry")}</h2>
+            <h2 className="mb-3 font-medium">{editingLog ? t("fl_edit_entry") : t("fl_add_entry")}</h2>
             {vehicles.length === 0 ? (
               <p className="text-sm text-muted">{t("fl_no_vehicles")}</p>
             ) : (
@@ -420,8 +423,8 @@ export default function FlottePage() {
                     <div className="flex flex-wrap gap-1.5">
                       {LOG_KINDS.map((k) => (
                         <button key={k} onClick={() => setLForm({ ...lForm, kind: k })}
-                          className={`rounded-full border px-2.5 py-1 text-xs ${lForm.kind === k ? "border-primary bg-primary text-primary-fg" : "border-border"}`}>
-                          {KIND_ICON[k]} {t(`fl_kind_${k}`)}
+                          aria-pressed={lForm.kind === k} className="chip">
+                          <Icon name={KIND_ICON[k]} /> {t(`fl_kind_${k}`)}
                         </button>
                       ))}
                     </div>
@@ -434,12 +437,12 @@ export default function FlottePage() {
                   <Field label={t("fl_liters")}><input type="number" min={0} step={0.01} className="input" value={lForm.liters} onChange={(e) => setLForm({ ...lForm, liters: e.target.value })} /></Field>
                 ) : (
                   <>
-                    <div className="sm:col-span-2 text-xs font-semibold text-muted">🔔 {t("fl_next_due")}</div>
+                    <div className="sm:col-span-2 text-xs font-semibold text-muted"><Icon name="notifications" /> {t("fl_next_due")}</div>
                     <Field label={t("fl_next_due_date")}><input type="date" className="input" value={lForm.next_due_date} onChange={(e) => setLForm({ ...lForm, next_due_date: e.target.value })} /></Field>
                     <Field label={t("fl_next_due_km")}>
                       <input type="number" min={0} className="input" value={lForm.next_due_km} onChange={(e) => setLForm({ ...lForm, next_due_km: e.target.value })} />
                       {lForm.kind === "oil" && lForm.mileage_km && (
-                        <button onClick={() => setLForm({ ...lForm, next_due_km: String(Number(lForm.mileage_km) + 10000) })} className="mt-1 text-xs text-primary hover:underline">
+                        <button onClick={() => setLForm({ ...lForm, next_due_km: String(Number(lForm.mileage_km) + 10000) })} className="btn btn-text btn-sm mt-1">
                           +10 000 km
                         </button>
                       )}
@@ -453,19 +456,19 @@ export default function FlottePage() {
             )}
             <div className="mt-4 flex gap-2">
               <button onClick={saveLog} disabled={!canSaveLog}
-                className="flex-1 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">
+                className="btn btn-primary flex-1">
                 {editingLog ? t("save") : t("add")}
               </button>
               {editingLog && (
                 <button onClick={() => { setEditingLog(null); setLForm({ ...EMPTY_LOG, log_date: todayStr }); }}
-                  className="rounded-lg border border-border px-4 py-2 text-sm">{t("cancel")}</button>
+                  className="btn btn-outline">{t("cancel")}</button>
               )}
             </div>
           </div>
 
           <div className="card overflow-x-auto lg:col-span-2">
             <div className="flex items-center justify-between gap-2 px-4 pt-4">
-              <h2 className="font-bold">{t("fl_journal")}</h2>
+              <h2 className="font-medium">{t("fl_journal")}</h2>
               <select className="input max-w-56" value={logFilter} onChange={(e) => setLogFilter(e.target.value)}>
                 <option value="">{t("fl_all_vehicles")}</option>
                 {vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleName(v.id)}</option>)}
@@ -490,11 +493,11 @@ export default function FlottePage() {
                     <tr key={l.id}>
                       <td className="px-4 py-2"><bdi dir="ltr">{fmtDate(l.log_date)}</bdi></td>
                       <td className="px-4 py-2">
-                        {KIND_ICON[l.kind]} {t(`fl_kind_${l.kind}`)}
+                        <Icon name={KIND_ICON[l.kind]} /> {t(`fl_kind_${l.kind}`)}
                         <div className="text-xs text-muted">
                           {l.liters != null && <>{fmtNum(Number(l.liters), lang)} L · </>}
                           {(l.next_due_date || l.next_due_km != null) && (
-                            <>🔔 {l.next_due_date && <bdi dir="ltr">{fmtDate(l.next_due_date)}</bdi>}
+                            <><Icon name="notifications" /> {l.next_due_date && <bdi dir="ltr">{fmtDate(l.next_due_date)}</bdi>}
                               {l.next_due_date && l.next_due_km != null && " / "}
                               {l.next_due_km != null && <bdi dir="ltr">{fmtNum(l.next_due_km, lang)} km</bdi>} · </>
                           )}
@@ -505,8 +508,8 @@ export default function FlottePage() {
                       <td className="px-4 py-2 text-end">{l.mileage_km != null ? fmtNum(l.mileage_km, lang) : "—"}</td>
                       <td className="px-4 py-2 text-end font-semibold">{fmtMoney(Number(l.cost), lang)}</td>
                       <td className="whitespace-nowrap px-4 py-2 text-end">
-                        <button onClick={() => editLog(l)} className="me-3 text-xs hover:underline">{t("edit")}</button>
-                        <button onClick={() => removeLog(l)} className="text-xs text-danger hover:underline">{t("delete")}</button>
+                        <button onClick={() => editLog(l)} className="btn btn-text btn-sm">{t("edit")}</button>
+                        <button onClick={() => removeLog(l)} className="btn btn-text btn-sm text-danger">{t("delete")}</button>
                       </td>
                     </tr>
                   ))}

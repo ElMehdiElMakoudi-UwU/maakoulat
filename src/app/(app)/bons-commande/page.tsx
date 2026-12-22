@@ -8,6 +8,9 @@ import { useCompany, fillTemplate, DEFAULT_BC_SUBJECT, DEFAULT_BC_BODY } from "@
 import { buildBcPdf, pdfToBase64, fetchLogoDataUrl } from "@/lib/bcPdf";
 import OrderSuggest from "@/components/demand/OrderSuggest";
 import type { PurchaseOrder, PurchaseOrderItem, Product, Supplier, OrderStatus } from "@/lib/types";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog, notify } from "@/components/Feedback";
 
 /** Ligne éditable dans l'éditeur (sans id lié à la DB tant que non enregistré). */
 type EditLine = { unit: string; designation: string; quantity: string; unit_price: string };
@@ -169,9 +172,9 @@ export default function BonsCommandePage() {
   }
 
   // Change de fournisseur : on vide les lignes (les produits diffèrent d'un fournisseur à l'autre).
-  function onSupplierChange(supplierId: string) {
+  async function onSupplierChange(supplierId: string) {
     const hasEntries = lines.some((l) => l.designation.trim());
-    if (hasEntries && supplierId !== header.supplier_id && !confirm(t("change_supplier_warn"))) return;
+    if (hasEntries && supplierId !== header.supplier_id && !(await confirmDialog(t("change_supplier_warn")))) return;
     setHeader((h) => ({ ...h, supplier_id: supplierId }));
     if (supplierId !== header.supplier_id) setLines([emptyLine()]);
   }
@@ -214,7 +217,7 @@ export default function BonsCommandePage() {
 
   async function save() {
     if (!header.supplier_id) {
-      alert(t("supplier_required"));
+      notify(t("supplier_required"));
       return;
     }
     setSaving(true);
@@ -260,7 +263,7 @@ export default function BonsCommandePage() {
   async function downloadPdf() {
     const validLines = lines.filter((l) => l.designation.trim());
     if (validLines.length === 0) {
-      alert(t("no_data"));
+      notify(t("no_data"));
       return;
     }
     const supplier = suppliers.find((s) => s.id === header.supplier_id);
@@ -271,21 +274,21 @@ export default function BonsCommandePage() {
   // ---- Envoi du bon de commande par email (PDF joint, via Gmail côté serveur) ----
   async function sendEmail() {
     if (!header.supplier_id) {
-      alert(t("supplier_required"));
+      notify(t("supplier_required"));
       return;
     }
     const supplier = suppliers.find((s) => s.id === header.supplier_id);
     const to = supplier?.email?.trim();
     if (!to) {
-      alert(t("no_supplier_email"));
+      notify(t("no_supplier_email"));
       return;
     }
     const validLines = lines.filter((l) => l.designation.trim());
     if (validLines.length === 0) {
-      alert(t("no_data"));
+      notify(t("no_data"));
       return;
     }
-    if (!confirm(`${t("confirm_send_prefix")} ${to} ?`)) return;
+    if (!(await confirmDialog(`${t("confirm_send_prefix")} ${to} ?`))) return;
 
     setSending(true);
     try {
@@ -324,7 +327,7 @@ export default function BonsCommandePage() {
         setTimeout(() => setEmailSent(false), 3000);
       } else {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
-        alert(
+        notify(
           err.error === "not_configured" ? t("email_not_configured")
           : err.error === "auth_failed" ? t("test_email_auth_failed")
           : err.error === "smtp_blocked" ? t("test_email_smtp_blocked")
@@ -332,14 +335,14 @@ export default function BonsCommandePage() {
         );
       }
     } catch {
-      alert(t("email_error"));
+      notify(t("email_error"));
     } finally {
       setSending(false);
     }
   }
 
   async function removeOrder(id: string) {
-    if (!confirm(t("confirm_delete_order"))) return;
+    if (!(await confirmDialog(t("confirm_delete_order")))) return;
     await supabase.from("purchase_orders").delete().eq("id", id);
     if (editId === id) setEditId(null);
     loadAll();
@@ -358,15 +361,15 @@ export default function BonsCommandePage() {
     new Set(supplierProducts.map((p) => p.name_fr || p.name).filter(Boolean))
   );
 
-  if (loading) return <p className="p-8 text-center text-muted">{t("loading")}</p>;
+  if (loading) return <Loading />;
 
   // =================== VUE LISTE ===================
   if (editId === null) {
     return (
       <div>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">{t("orders_title")}</h1>
-          <button onClick={openNew} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
+          <h1 className="page-title">{t("orders_title")}</h1>
+          <button onClick={openNew} className="btn btn-primary">
             + {t("new_order")}
           </button>
         </div>
@@ -397,8 +400,8 @@ export default function BonsCommandePage() {
                     </td>
                     <td className="px-4 py-2.5 text-end font-semibold">{fmtMoney(ttc, lang)}</td>
                     <td className="px-4 py-2.5 text-end whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                      <button onClick={() => duplicate(o)} className="mx-1 text-muted hover:underline" title={t("duplicate")}>⧉</button>
-                      <button onClick={() => removeOrder(o.id)} className="mx-1 text-danger hover:underline">✕</button>
+                      <button onClick={() => duplicate(o)} className="btn btn-text btn-sm text-muted" title={t("duplicate")}><Icon name="content_copy" /></button>
+                      <button onClick={() => removeOrder(o.id)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                     </td>
                   </tr>
                 );
@@ -418,29 +421,29 @@ export default function BonsCommandePage() {
     <div>
       {/* Barre d'actions (masquée à l'impression) */}
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
-        <button onClick={() => { setEditId(null); loadAll(); }} className="text-sm text-muted hover:underline">
+        <button onClick={() => { setEditId(null); loadAll(); }} className="btn btn-text btn-sm text-muted">
           {t("back_to_list")}
         </button>
         <div className="flex items-center gap-2">
           {saved && <span className="text-sm font-medium text-success">{t("order_saved")}</span>}
           {emailSent && <span className="text-sm font-medium text-success">{t("email_sent")}</span>}
           <button onClick={() => setShowSuggest((v) => !v)} disabled={!header.supplier_id || supplierProducts.length === 0}
-            className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold disabled:opacity-60">
-            📈 {t("dm_suggest_btn")}
+            className="btn btn-outline">
+            <Icon name="monitoring" /> {t("dm_suggest_btn")}
           </button>
-          <button onClick={() => window.print()} className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold">
-            🖨️ {t("print_order")}
+          <button onClick={() => window.print()} className="btn btn-outline">
+            <Icon name="print" /> {t("print_order")}
           </button>
           <button onClick={downloadPdf} disabled={!header.supplier_id}
-            className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold disabled:opacity-60">
-            ⬇️ {t("download_pdf")}
+            className="btn btn-outline">
+            <Icon name="download" /> {t("download_pdf")}
           </button>
           <button onClick={sendEmail} disabled={sending || saving || !header.supplier_id}
-            className="rounded-lg border border-primary bg-surface px-4 py-2 text-sm font-semibold text-primary disabled:opacity-60">
-            {sending ? t("sending_email") : `✉️ ${t("send_email_btn")}`}
+            className="btn btn-outline text-primary">
+            {sending ? t("sending_email") : <><Icon name="mail" /> {t("send_email_btn")}</>}
           </button>
           <button onClick={save} disabled={saving || sending || !header.supplier_id}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-60">
+            className="btn btn-primary">
             {saving ? t("saving") : t("save")}
           </button>
         </div>
@@ -508,7 +511,7 @@ export default function BonsCommandePage() {
 
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold">
+            <h2 className="text-lg font-medium">
               {t("order")} {header.bc_number ? `N° ${header.bc_number}` : ""}
             </h2>
             <p className="text-sm text-muted">{header.order_date}</p>
@@ -565,7 +568,7 @@ export default function BonsCommandePage() {
                     </td>
                     <td className="px-2 py-1.5 text-end font-semibold whitespace-nowrap">{fmtMoney(lt, lang)}</td>
                     <td className="no-print px-2 py-1.5 text-end">
-                      <button onClick={() => removeLine(idx)} className="text-danger hover:underline">✕</button>
+                      <button onClick={() => removeLine(idx)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                     </td>
                   </tr>
                 );
@@ -578,7 +581,7 @@ export default function BonsCommandePage() {
           <p className="no-print mt-2 text-sm text-danger">{t("no_products_supplier")}</p>
         )}
         <button onClick={addLine} disabled={!header.supplier_id}
-          className="no-print mt-3 text-sm font-medium text-primary hover:underline disabled:opacity-50 disabled:no-underline">
+          className="btn btn-text btn-sm no-print mt-3">
           {t("add_line")}
         </button>
 

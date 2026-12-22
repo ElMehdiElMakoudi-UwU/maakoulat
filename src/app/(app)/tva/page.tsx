@@ -13,6 +13,9 @@ import {
   byRate, periodKey, periodMonths, periodRange, previousPeriod, round2, vatFromTTC,
   type PeriodMode,
 } from "@/lib/tva";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 interface SaleRow { product_id: string; quantity: number; sale_price: number }
 interface InvItem { quantity: number; unit_price: number; vat_rate: number }
@@ -146,7 +149,7 @@ export default function TvaPage() {
     setBusyTx(null);
   }
   async function declare() {
-    if ((suppliersMissingRate.length > 0 || unassignedCount > 0) && !confirm(t("tva_confirm_missing"))) return;
+    if ((suppliersMissingRate.length > 0 || unassignedCount > 0) && !(await confirmDialog(t("tva_confirm_missing")))) return;
     await supabase.from("tva_declarations").upsert({
       period,
       collected: round2(collected),
@@ -163,7 +166,7 @@ export default function TvaPage() {
     await load();
   }
   async function undeclare() {
-    if (!confirm(t("tva_confirm_undeclare"))) return;
+    if (!(await confirmDialog(t("tva_confirm_undeclare")))) return;
     await supabase.from("tva_declarations").delete().eq("period", period);
     await load();
   }
@@ -211,31 +214,31 @@ export default function TvaPage() {
     <div>
       <div className="no-print mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("tva_title")}</h1>
+          <h1 className="page-title">{t("tva_title")}</h1>
           <p className="text-sm text-muted">{t("tva_hint")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-border bg-surface p-0.5 text-sm">
+          <div className="segmented">
             {(["period", "year"] as const).map((v) => (
               <button key={v} onClick={() => setView(v)}
-                className={`rounded-md px-3 py-1.5 font-medium ${view === v ? "bg-primary text-primary-fg" : "text-muted hover:text-foreground"}`}>
+                aria-pressed={view === v} className="segment">
                 {t(v === "period" ? "tva_view_period" : "tva_view_year")}
               </button>
             ))}
           </div>
           <select value={mode} onChange={(e) => setMode(e.target.value as PeriodMode)}
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary">
+            className="input w-auto">
             <option value="month">{t("tva_monthly")}</option>
             <option value="quarter">{t("tva_quarterly")}</option>
           </select>
           {view === "period" && (<>
           <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)}
-            className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary" />
-          <button onClick={exportCsv} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium hover:bg-background">
-            ⬇️ {t("export_csv")}
+            className="input w-auto" />
+          <button onClick={exportCsv} className="btn btn-outline">
+            <Icon name="download" /> {t("export_csv")}
           </button>
-          <button onClick={() => window.print()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
-            🖨️ {t("print_pdf")}
+          <button onClick={() => window.print()} className="btn btn-primary">
+            <Icon name="print" /> {t("print_pdf")}
           </button>
           </>)}
         </div>
@@ -248,22 +251,22 @@ export default function TvaPage() {
       {view === "year" ? (
         <TvaYearView mode={mode} onOpen={openPeriod} />
       ) : loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <div className="print-area space-y-5">
           {/* Synthèse */}
           <div className="card p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="text-xl font-bold">{t("tva_title")}</h2>
+                <h2 className="text-xl font-medium">{t("tva_title")}</h2>
                 <p className="text-sm text-muted">{t("period")} : <span className="capitalize">{periodTitle}</span></p>
               </div>
               <div className="text-end text-xs">
                 {decl ? (
                   <div className="space-y-0.5">
-                    <div className="font-semibold text-success">✓ {t("tva_declared_on")} {fmtD(decl.declared_on)}</div>
+                    <div className="font-semibold text-success"><Icon name="check" /> {t("tva_declared_on")} {fmtD(decl.declared_on)}</div>
                     {decl.paid_on
-                      ? <div className="text-success">✓ {t("tva_paid_on")} {fmtD(decl.paid_on)}</div>
+                      ? <div className="text-success"><Icon name="check" /> {t("tva_paid_on")} {fmtD(decl.paid_on)}</div>
                       : Number(decl.result) > 0 && <div className="text-accent">{t("tva_not_paid")}</div>}
                   </div>
                 ) : (
@@ -302,7 +305,7 @@ export default function TvaPage() {
             )}
             {suppliersMissingRate.length > 0 && (
               <p className="no-print mt-3 rounded-lg bg-accent/10 px-3 py-2 text-xs text-accent">
-                ⚠️ {t("tva_missing_rates")} <span className="font-semibold">{suppliersMissingRate.map((s) => s.name).join(", ")}</span>
+                <Icon name="warning" /> {t("tva_missing_rates")} <span className="font-semibold">{suppliersMissingRate.map((s) => s.name).join(", ")}</span>
                 {" — "}<Link href="/fournisseurs" className="underline">{t("nav_suppliers")}</Link>
               </p>
             )}
@@ -310,18 +313,18 @@ export default function TvaPage() {
             <div className="no-print mt-4 flex flex-wrap gap-2">
               {!decl || changedSinceDecl ? (
                 <button onClick={declare} disabled={migrationMissing}
-                  className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg disabled:opacity-50">
-                  {decl ? `↻ ${t("tva_update_decl")}` : `✓ ${t("tva_mark_declared")}`}
+                  className="btn btn-primary">
+                  {decl ? <><Icon name="sync" /> {t("tva_update_decl")}</> : <><Icon name="check" /> {t("tva_mark_declared")}</>}
                 </button>
               ) : null}
               {decl && Number(decl.result) > 0 && (
                 <button onClick={() => markPaid(!decl.paid_on)}
-                  className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium hover:bg-background">
-                  {decl.paid_on ? t("tva_unmark_paid") : `💳 ${t("tva_mark_paid")}`}
+                  className="btn btn-outline">
+                  {decl.paid_on ? t("tva_unmark_paid") : <><Icon name="credit_card" /> {t("tva_mark_paid")}</>}
                 </button>
               )}
               {decl && (
-                <button onClick={undeclare} className="rounded-lg px-3 py-2 text-sm text-danger hover:bg-danger/10">
+                <button onClick={undeclare} className="btn btn-text text-danger">
                   {t("tva_undeclare")}
                 </button>
               )}

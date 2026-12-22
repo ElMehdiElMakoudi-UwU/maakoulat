@@ -11,6 +11,7 @@ import { chargesTotalFor } from "@/lib/charges";
 import type { Charge } from "@/lib/types";
 import { SERIES, INK } from "@/lib/chartColors";
 import TreasuryForecast from "@/components/TreasuryForecast";
+import Loading from "@/components/Loading";
 
 export default function TresoreriePage() {
   const { t, lang } = useI18n();
@@ -102,18 +103,16 @@ export default function TresoreriePage() {
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("treasury_title")}</h1>
+          <h1 className="page-title">{t("treasury_title")}</h1>
           <p className="text-sm text-muted">{tab === "month" ? t("treasury_hint") : t("fc_subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-border bg-surface p-0.5">
+          <div className="segmented">
             {(["month", "forecast"] as const).map((k) => (
               <button
                 key={k}
                 onClick={() => setTab(k)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-                  tab === k ? "bg-primary text-primary-fg" : "text-foreground hover:bg-background"
-                }`}
+                aria-pressed={tab === k} className="segment"
               >
                 {k === "month" ? t("fc_tab_month") : t("fc_tab_forecast")}
               </button>
@@ -121,7 +120,7 @@ export default function TresoreriePage() {
           </div>
           {tab === "month" && (
             <input type="month" value={month} onChange={(e) => setMonth(e.target.value)}
-              className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-primary" />
+              className="input w-auto" />
           )}
         </div>
       </div>
@@ -129,7 +128,7 @@ export default function TresoreriePage() {
       {tab === "forecast" ? (
         <TreasuryForecast />
       ) : loading ? (
-        <p className="p-8 text-center text-muted">{t("loading")}</p>
+        <Loading />
       ) : (
         <>
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -142,7 +141,7 @@ export default function TresoreriePage() {
           <div className="grid gap-5 lg:grid-cols-3">
             {/* Courbe solde cumulé */}
             <div className="card p-4 lg:col-span-2" dir="ltr">
-              <h2 className="font-bold">{t("cumulative_balance")}</h2>
+              <h2 className="font-medium">{t("cumulative_balance")}</h2>
               <p className="mb-2 text-xs text-muted">{monthLabel(month, lang)}</p>
               <ResponsiveContainer width="100%" height={280}>
                 <AreaChart data={daily} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}>
@@ -157,7 +156,7 @@ export default function TresoreriePage() {
                   <YAxis tick={{ fill: INK.secondary, fontSize: 12 }} tickLine={false} axisLine={false} width={70}
                     tickFormatter={(v) => new Intl.NumberFormat("fr").format(v as number)} />
                   <Tooltip content={<BalTooltip lang={lang} label={t("cumulative_balance")} />} />
-                  <Area isAnimationActive={false} type="monotone" dataKey="balance" stroke={SERIES.ca} strokeWidth={2} fill="url(#balGrad)" />
+                  <Area type="monotone" dataKey="balance" stroke={SERIES.ca} strokeWidth={2} fill="url(#balGrad)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -165,7 +164,7 @@ export default function TresoreriePage() {
             {/* Détail + solde d'ouverture */}
             <div className="space-y-5">
               <div className="card p-4">
-                <h2 className="mb-3 font-bold">{t("balance")}</h2>
+                <h2 className="mb-3 font-medium">{t("balance")}</h2>
                 <Line label={t("opening_balance")} value={fmtMoney(opening, lang)} muted />
                 <Line label={t("sales_revenue")} value={`+ ${fmtMoney(caTotal, lang)}`} positive />
                 <Line label={t("supplier_pay")} value={`− ${fmtMoney(payTotal, lang)}`} />
@@ -181,7 +180,7 @@ export default function TresoreriePage() {
                 <div className="flex gap-2">
                   <input type="number" value={openingInput} onChange={(e) => setOpeningInput(e.target.value)}
                     placeholder="0" className="input" />
-                  <button onClick={saveOpening} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
+                  <button onClick={saveOpening} className="btn btn-primary">
                     {saved ? t("saved") : t("save_settings")}
                   </button>
                 </div>

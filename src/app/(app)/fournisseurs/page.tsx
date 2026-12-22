@@ -7,6 +7,9 @@ import { useI18n } from "@/lib/i18n";
 import { fmtDays, fmtMoney, fmtNum, today } from "@/lib/format";
 import type { Supplier, SupplierPayment, SupplierInvoice } from "@/lib/types";
 import { addDays, allocateInvoices, dueSummary, type OpenInvoice } from "@/lib/supplierDues";
+import Icon from "@/components/Icon";
+import Loading from "@/components/Loading";
+import { confirmDialog } from "@/components/Feedback";
 
 type MovementKind = "invoice" | "payment";
 interface Movement {
@@ -176,14 +179,14 @@ export default function FournisseursPage() {
     await loadAll();
   }
   async function deleteSupplier(s: Supplier) {
-    if (!confirm(t("confirm_delete_supplier"))) return;
+    if (!(await confirmDialog(t("confirm_delete_supplier")))) return;
     await supabase.from("suppliers").delete().eq("id", s.id);
     if (selectedId === s.id) setSelectedId(null);
     await loadAll();
   }
 
   if (loading) {
-    return <p className="p-8 text-center text-muted">{t("loading")}</p>;
+    return <Loading />;
   }
 
   // ================= FICHE FOURNISSEUR =================
@@ -209,10 +212,10 @@ export default function FournisseursPage() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t("suppliers_manage_title")}</h1>
+        <h1 className="page-title">{t("suppliers_manage_title")}</h1>
         <button
           onClick={openAdd}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg hover:opacity-90"
+          className="btn btn-primary"
         >
           + {t("add_supplier")}
         </button>
@@ -234,11 +237,11 @@ export default function FournisseursPage() {
           <div className="text-xs text-muted">{t("with_debt")}</div>
           <div className="text-xl font-bold">{fmtNum(nbWithDebt, lang)}</div>
         </div>
-        <button onClick={() => setDueFilter("overdue")} className="card p-3 text-start hover:border-danger">
+        <button onClick={() => setDueFilter("overdue")} className="card p-3 text-start">
           <div className="text-xs text-muted">{t("overdue_total")} ({fmtNum(summary.overdueCount, lang)})</div>
           <div className={`text-xl font-bold ${summary.overdue > 0 ? "text-danger" : ""}`}>{fmtMoney(summary.overdue, lang)}</div>
         </button>
-        <button onClick={() => setDueFilter("7d")} className="card p-3 text-start hover:border-accent">
+        <button onClick={() => setDueFilter("7d")} className="card p-3 text-start">
           <div className="text-xs text-muted">{t("due_7_days")} ({fmtNum(summary.dueSoonCount, lang)})</div>
           <div className={`text-xl font-bold ${summary.dueSoon > 0 ? "text-accent" : ""}`}>{fmtMoney(summary.dueSoon, lang)}</div>
         </button>
@@ -248,7 +251,7 @@ export default function FournisseursPage() {
       <div className="mb-6">
         <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold">{t("schedule_title")}</h2>
+            <h2 className="text-sm font-medium">{t("schedule_title")}</h2>
             <p className="text-xs text-muted">{t("schedule_hint")}</p>
           </div>
           <div className="flex gap-1">
@@ -256,9 +259,7 @@ export default function FournisseursPage() {
               <button
                 key={f}
                 onClick={() => setDueFilter(f)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
-                  dueFilter === f ? "bg-primary text-primary-fg" : "border border-border"
-                }`}
+                aria-pressed={dueFilter === f} className="chip"
               >
                 {t(f === "overdue" ? "filter_overdue" : f === "7d" ? "filter_7d" : f === "30d" ? "filter_30d" : "filter_all")}
               </button>
@@ -354,10 +355,10 @@ export default function FournisseursPage() {
             </label>
           </div>
           <div className="mt-3 flex gap-2">
-            <button onClick={saveSupplier} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">
+            <button onClick={saveSupplier} className="btn btn-primary">
               {t("save")}
             </button>
-            <button onClick={() => { setFormOpen(false); setEditingId(null); }} className="rounded-lg border border-border px-4 py-2 text-sm">
+            <button onClick={() => { setFormOpen(false); setEditingId(null); }} className="btn btn-outline">
               {t("cancel")}
             </button>
           </div>
@@ -400,11 +401,11 @@ export default function FournisseursPage() {
                   <span className={`font-bold ${tot.due > 0 ? "text-danger" : "text-success"}`}>{fmtMoney(tot.due, lang)}</span>
                 </div>
                 <div className="mt-3 flex gap-2">
-                  <button onClick={() => setSelectedId(s.id)} className="flex-1 rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/20">
+                  <button onClick={() => setSelectedId(s.id)} className="btn btn-tonal btn-sm flex-1">
                     {t("account_statement")}
                   </button>
-                  <button onClick={() => openEdit(s)} className="rounded-lg border border-border px-3 py-1.5 text-xs">{t("edit")}</button>
-                  <button onClick={() => deleteSupplier(s)} className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-danger">✕</button>
+                  <button onClick={() => openEdit(s)} className="btn btn-outline btn-sm">{t("edit")}</button>
+                  <button onClick={() => deleteSupplier(s)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                 </div>
               </div>
             );
@@ -480,7 +481,7 @@ function SupplierDetail({
   }
 
   async function deleteMovement(m: Movement) {
-    if (!confirm(t("confirm_delete"))) return;
+    if (!(await confirmDialog(t("confirm_delete")))) return;
     const table = m.kind === "invoice" ? "supplier_invoices" : "supplier_payments";
     await supabase.from(table).delete().eq("id", m.id);
     await onChanged();
@@ -514,25 +515,25 @@ function SupplierDetail({
 
   return (
     <div>
-      <button onClick={onBack} className="no-print mb-3 text-sm text-primary hover:underline">{t("back_to_suppliers")}</button>
+      <button onClick={onBack} className="btn btn-text btn-sm no-print mb-3">{t("back_to_suppliers")}</button>
 
       {/* En-tête fiche */}
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{supplier.name}</h1>
+          <h1 className="page-title">{supplier.name}</h1>
           {!supplier.active && <span className="text-sm text-muted">{t("inactive")}</span>}
         </div>
         <div className="no-print flex flex-wrap gap-2">
           {phoneDigits && (
             <>
-              <a href={`tel:${phoneDigits}`} className="rounded-lg border border-border px-3 py-2 text-sm">📞 {t("call")}</a>
-              <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-border px-3 py-2 text-sm">💬 {t("whatsapp")}</a>
+              <a href={`tel:${phoneDigits}`} className="btn btn-outline"><Icon name="call" /> {t("call")}</a>
+              <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noopener noreferrer" className="btn btn-outline"><Icon name="chat" /> {t("whatsapp")}</a>
             </>
           )}
           {supplier.email && (
-            <a href={`mailto:${supplier.email}`} className="rounded-lg border border-border px-3 py-2 text-sm">✉️ {t("send_email")}</a>
+            <a href={`mailto:${supplier.email}`} className="btn btn-outline"><Icon name="mail" /> {t("send_email")}</a>
           )}
-          <button onClick={onEdit} className="rounded-lg border border-border px-3 py-2 text-sm">{t("edit")}</button>
+          <button onClick={onEdit} className="btn btn-outline">{t("edit")}</button>
         </div>
       </div>
 
@@ -588,18 +589,18 @@ function SupplierDetail({
         )}
         <input className="input" type="number" placeholder={t("amount")} value={mForm.amount} onChange={(e) => setMForm({ ...mForm, amount: e.target.value })} />
         <input className="input" placeholder={t("note")} value={mForm.note} onChange={(e) => setMForm({ ...mForm, note: e.target.value })} />
-        <button onClick={addMovement} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">+ {t("add")}</button>
+        <button onClick={addMovement} className="btn btn-primary">+ {t("add")}</button>
       </div>
 
       {/* Relevé de compte */}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold">{t("account_statement")}</h2>
+          <h2 className="text-sm font-medium">{t("account_statement")}</h2>
           <p className="no-print text-xs text-muted">{t("statement_hint")}</p>
         </div>
         <div className="no-print flex gap-2">
-          <button onClick={exportCsv} className="rounded-lg border border-border px-3 py-1.5 text-xs">{t("export_csv")}</button>
-          <button onClick={() => window.print()} className="rounded-lg border border-border px-3 py-1.5 text-xs">{t("print_statement")}</button>
+          <button onClick={exportCsv} className="btn btn-outline btn-sm">{t("export_csv")}</button>
+          <button onClick={() => window.print()} className="btn btn-outline btn-sm">{t("print_statement")}</button>
         </div>
       </div>
 
@@ -647,7 +648,7 @@ function SupplierDetail({
                 <td className="px-4 py-2.5 text-end">{m.kind === "payment" ? fmtMoney(m.amount, lang) : "—"}</td>
                 <td className={`px-4 py-2.5 text-end font-semibold ${m.balance > 0 ? "text-danger" : "text-success"}`}>{fmtMoney(m.balance, lang)}</td>
                 <td className="no-print px-4 py-2.5 text-end">
-                  <button onClick={() => deleteMovement(m)} className="text-danger hover:underline">✕</button>
+                  <button onClick={() => deleteMovement(m)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                 </td>
               </tr>
             ))}

@@ -15,6 +15,8 @@ import {
   DEFAULT_BC_BODY,
   type CompanyField,
 } from "@/lib/settings";
+import Icon from "@/components/Icon";
+import { confirmDialog } from "@/components/Feedback";
 
 const BACKUP_TABLES = [
   "sellers",
@@ -151,7 +153,7 @@ export default function ParametresPage() {
   }
 
   async function removePassword() {
-    if (!confirm(t("gmail_pw_remove_confirm"))) return;
+    if (!(await confirmDialog(t("gmail_pw_remove_confirm")))) return;
     await supabase.rpc("set_app_secret", { p_key: "gmail_app_password", p_value: "" });
     await loadEmailStatus();
   }
@@ -240,13 +242,13 @@ export default function ParametresPage() {
   return (
     <div>
       <div className="mb-5">
-        <h1 className="text-2xl font-bold">{t("settings_title")}</h1>
+        <h1 className="page-title">{t("settings_title")}</h1>
         <p className="text-sm text-muted">{t("settings_hint")}</p>
       </div>
 
       <div className="grid max-w-5xl gap-4 lg:grid-cols-2">
         {/* ---------- Envoi des emails (Gmail) ---------- */}
-        <Section title={`✉️ ${t("set_email_title")}`} hint={t("set_email_hint")}>
+        <Section title={t("set_email_title")} hint={t("set_email_hint")}>
           {statusLine && (
             <p
               className={`mb-3 rounded-lg px-3 py-2 text-sm ${
@@ -294,7 +296,7 @@ export default function ParametresPage() {
               <button
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
-                className="shrink-0 rounded-lg border border-border px-3 text-sm"
+                className="btn btn-outline shrink-0"
               >
                 {showPw ? t("gmail_hide") : t("gmail_show")}
               </button>
@@ -310,7 +312,7 @@ export default function ParametresPage() {
                   : t("gmail_pw_not_set")}
               </span>
               {emailStatus?.passwordSet && (
-                <button type="button" onClick={removePassword} className="text-danger hover:underline">
+                <button type="button" onClick={removePassword} className="btn btn-text btn-sm text-danger">
                   {t("gmail_pw_remove")}
                 </button>
               )}
@@ -322,9 +324,9 @@ export default function ParametresPage() {
             <button
               onClick={sendTest}
               disabled={testing}
-              className="rounded-lg border border-border px-4 py-2 text-sm font-medium disabled:opacity-60"
+              className="btn btn-outline"
             >
-              {testing ? t("test_email_sending") : `📨 ${t("test_email_btn")}`}
+              {testing ? t("test_email_sending") : <><Icon name="send" /> {t("test_email_btn")}</>}
             </button>
           </div>
           {testMsg && (
@@ -358,7 +360,7 @@ export default function ParametresPage() {
         </Section>
 
         {/* ---------- Coordonnées société ---------- */}
-        <Section title={`🏢 ${t("set_company_title")}`} hint={t("set_company_hint")}>
+        <Section title={t("set_company_title")} hint={t("set_company_hint")}>
           <div className="grid gap-x-3 sm:grid-cols-2">
             {COMPANY_FIELDS.map((f) => (
               <div key={f} className={f === "name" || f === "address" ? "sm:col-span-2" : ""}>
@@ -377,7 +379,7 @@ export default function ParametresPage() {
             <SaveButton state={saveState.company} onClick={saveCompany} t={t} />
             <button
               onClick={() => setCompany({ ...COMPANY })}
-              className="rounded-lg border border-border px-4 py-2 text-sm"
+              className="btn btn-outline"
             >
               {t("set_reset_default")}
             </button>
@@ -385,7 +387,7 @@ export default function ParametresPage() {
         </Section>
 
         {/* ---------- Message d'envoi des BC ---------- */}
-        <Section title={`📝 ${t("set_bc_tpl_title")}`} hint={t("set_bc_tpl_hint")}>
+        <Section title={t("set_bc_tpl_title")} hint={t("set_bc_tpl_hint")}>
           <Field label={t("bc_tpl_subject")}>
             <input value={bcSubject} onChange={(e) => setBcSubject(e.target.value)} className="input w-full" />
           </Field>
@@ -408,7 +410,7 @@ export default function ParametresPage() {
                 setBcSubject(DEFAULT_BC_SUBJECT);
                 setBcBody(DEFAULT_BC_BODY);
               }}
-              className="rounded-lg border border-border px-4 py-2 text-sm"
+              className="btn btn-outline"
             >
               {t("set_reset_default")}
             </button>
@@ -417,7 +419,7 @@ export default function ParametresPage() {
 
         <div className="flex flex-col gap-4">
           {/* ---------- Numérotation des factures ---------- */}
-          <Section title={`🧾 ${t("set_invoice_title")}`} hint={t("set_invoice_hint")}>
+          <Section title={t("set_invoice_title")} hint={t("set_invoice_hint")}>
             <div className="flex flex-wrap items-end gap-2">
               <input
                 type="number"
@@ -437,13 +439,13 @@ export default function ParametresPage() {
           </Section>
 
           {/* ---------- Sauvegarde ---------- */}
-          <Section title={`💾 ${t("backup_title")}`} hint={t("backup_hint")}>
+          <Section title={t("backup_title")} hint={t("backup_hint")}>
             <button
               onClick={exportBackup}
               disabled={exporting}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg hover:opacity-90 disabled:opacity-60"
+              className="btn btn-primary"
             >
-              {exporting ? `${t("backup_exporting")} (${progress})` : `⬇️ ${t("backup_export_btn")}`}
+              {exporting ? `${t("backup_exporting")} (${progress})` : <><Icon name="download" /> {t("backup_export_btn")}</>}
             </button>
 
             {doneAt && (
@@ -468,7 +470,7 @@ export default function ParametresPage() {
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <section className="card p-5">
-      <h2 className="font-bold">{title}</h2>
+      <h2 className="font-medium">{title}</h2>
       <p className="mb-4 mt-1 text-sm text-muted">{hint}</p>
       {children}
     </section>
@@ -500,7 +502,7 @@ function SaveButton({
       <button
         onClick={onClick}
         disabled={disabled || state === "saving"}
-        className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-fg hover:opacity-90 disabled:opacity-60"
+        className="btn btn-primary"
       >
         {state === "saving" ? t("set_saving") : t("set_save")}
       </button>
