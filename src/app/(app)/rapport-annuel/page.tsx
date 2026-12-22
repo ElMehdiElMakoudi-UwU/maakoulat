@@ -14,6 +14,7 @@ import {
 } from "recharts";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { byRank, loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { fmtMoney, fmtNum, fmtPct, today, ttc } from "@/lib/format";
 import { chargesTotalFor } from "@/lib/charges";
 import { fetchAll } from "@/lib/demandData";
@@ -24,7 +25,7 @@ import type { Charge, CommissionRate, Seller, Supplier, SupplierInvoice, Supplie
 import Icon from "@/components/Icon";
 import Loading from "@/components/Loading";
 
-interface Prod { id: string; name: string; category: string | null; vat_rate: number }
+interface Prod { id: string; name: string; category: string | null; vat_rate: number; sort_order: number }
 interface Sale { product_id: string; seller_id: string; sale_date: string; quantity: number; purchase_price: number; sale_price: number }
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"));
@@ -48,17 +49,18 @@ export default function RapportAnnuelPage() {
   // Données indépendantes de l'année (catalogue, charges, dettes fournisseurs)
   useEffect(() => {
     (async () => {
-      const [sel, prod, ch, sup, inv, pay] = await Promise.all([
+      const [sel, prod, ch, sup, inv, pay, catOrder] = await Promise.all([
         fetchAll<Seller>((a, b) => supabase.from("sellers").select("*").order("sort_order").range(a, b)),
-        fetchAll<Prod>((a, b) => supabase.from("products").select("id,name,category,vat_rate").range(a, b)),
+        fetchAll<Prod>((a, b) => supabase.from("products").select("id,name,category,vat_rate,sort_order").range(a, b)),
         fetchAll<Charge>((a, b) => supabase.from("charges").select("*").range(a, b)),
         fetchAll<Supplier>((a, b) => supabase.from("suppliers").select("*").order("sort_order").range(a, b)),
         fetchAll<SupplierInvoice>((a, b) => supabase.from("supplier_invoices").select("*").order("id").range(a, b)),
         fetchAll<SupplierPayment>((a, b) => supabase.from("supplier_payments").select("*").order("id").range(a, b)),
+        loadCategoryOrder(supabase),
       ]);
       setSellers(sel);
       const pmap: Record<string, Prod> = {};
-      for (const p of prod) pmap[p.id] = p;
+      for (const p of sortProducts(prod, catOrder)) pmap[p.id] = p;
       setProducts(pmap);
       setCharges(ch);
       const { data: rateRows } = await supabase.from("commission_rates").select("category,rate");
@@ -186,7 +188,8 @@ export default function RapportAnnuelPage() {
       cur.profit += p.profit;
       m.set(cat, cur);
     }
-    return Array.from(m.entries()).map(([cat, v]) => ({ cat, ...v })).sort((a, b) => b.ca - a.ca);
+    const cmp = byRank([...new Set(Object.values(products).map((p) => p.category || "—"))]);
+    return Array.from(m.entries()).map(([cat, v]) => ({ cat, ...v })).sort((a, b) => cmp(a.cat, b.cat));
   }, [perProduct, products]);
 
   // Situation fournisseurs : achats et paiements de l'année + reste dû à la clôture

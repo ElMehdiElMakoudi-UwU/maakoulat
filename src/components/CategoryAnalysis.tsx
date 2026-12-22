@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
 import { useI18n, type Lang } from "@/lib/i18n";
+import { byRank } from "@/lib/displayOrder";
 import { fmtMoney, fmtNum, fmtPct, today } from "@/lib/format";
 import { dayIndex } from "@/lib/demandForecast";
 import { SERIES, STATUS, INK } from "@/lib/chartColors";
@@ -13,6 +14,7 @@ import {
   type CategoryRole,
   type CategorySummary,
 } from "@/lib/categoryInsights";
+import type { Product } from "@/lib/types";
 import type { InsightTone, Quadrant } from "@/lib/productInsights";
 import Icon, { type IconName } from "@/components/Icon";
 
@@ -67,17 +69,19 @@ export function useCategoryName() {
 
 export default function CategoryAnalysis({
   report,
+  products,
   onOpenProduct,
 }: {
   report: CategoryReport;
+  products: Product[]; // dans l'ordre d'affichage
   onOpenProduct: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const cat = selected ? report.categories.find((c) => c.category === selected) : null;
   return cat ? (
-    <CategoryDetail c={cat} report={report} onBack={() => setSelected(null)} onOpenProduct={onOpenProduct} />
+    <CategoryDetail c={cat} report={report} products={products} onBack={() => setSelected(null)} onOpenProduct={onOpenProduct} />
   ) : (
-    <CategoryOverview report={report} onOpen={setSelected} />
+    <CategoryOverview report={report} products={products} onOpen={setSelected} />
   );
 }
 
@@ -85,7 +89,7 @@ export default function CategoryAnalysis({
 // Vue d'ensemble des catégories
 // ---------------------------------------------------------------------
 
-function CategoryOverview({ report, onOpen }: { report: CategoryReport; onOpen: (c: string) => void }) {
+function CategoryOverview({ report, products, onOpen }: { report: CategoryReport; products: Product[]; onOpen: (c: string) => void }) {
   const { t, lang } = useI18n();
   const name = useCategoryName();
   const [showAll, setShowAll] = useState(false);
@@ -95,6 +99,8 @@ function CategoryOverview({ report, onOpen }: { report: CategoryReport; onOpen: 
     return r;
   }, [report]);
 
+  const cmp = byRank([...new Set(products.map((p) => p.category?.trim() || NO_CATEGORY))]);
+  const rows = [...report.categories].sort((a, b) => cmp(a.category, b.category));
   const chartData = report.categories
     .filter((c) => c.profit90 !== 0)
     .map((c) => ({ label: name(c.category), profit: Math.round(c.profit90) }));
@@ -164,7 +170,7 @@ function CategoryOverview({ report, onOpen }: { report: CategoryReport; onOpen: 
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {report.categories.map((c) => {
+              {rows.map((c) => {
                 const urgent = c.actions.filter((a) => a.priority === 1).length;
                 return (
                   <tr key={c.category} onClick={() => onOpen(c.category)} className="cursor-pointer hover:bg-background">
@@ -312,11 +318,13 @@ function ActionList({
 function CategoryDetail({
   c,
   report,
+  products,
   onBack,
   onOpenProduct,
 }: {
   c: CategorySummary;
   report: CategoryReport;
+  products: Product[];
   onBack: () => void;
   onOpenProduct: (id: string) => void;
 }) {
@@ -324,6 +332,7 @@ function CategoryDetail({
   const name = useCategoryName();
   const lmChange = c.prevMonth.profit > 0 ? c.lastMonth.profit / c.prevMonth.profit - 1 : null;
   const monthlyData = c.monthly.map((m) => ({ label: monthShort(m.month, lang), profit: Math.round(m.profit), qty: m.qty }));
+  const cmp = byRank(products.map((p) => p.id));
   const productNames = useMemo(() => new Map(c.products.map((s) => [s.product.id, s.product.name])), [c]);
   const kindTot = c.kindQty.retail + c.kindQty.traiteur;
 
@@ -452,7 +461,7 @@ function CategoryDetail({
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {c.products.map((s) => (
+              {[...c.products].sort((a, b) => cmp(a.product.id, b.product.id)).map((s) => (
                 <tr key={s.product.id} onClick={() => onOpenProduct(s.product.id)} className="cursor-pointer hover:bg-background">
                   <td className="px-4 py-2.5 font-medium">{s.product.name}</td>
                   <td className="px-4 py-2.5 text-end font-semibold tabular-nums">{fmtMoney(s.profit90, lang)}</td>

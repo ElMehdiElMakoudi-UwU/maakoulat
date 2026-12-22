@@ -201,15 +201,14 @@ export function buildHistoryTemplate(products: Product[], endMonth: string, mont
     const d = new Date(Date.UTC(ey, em - 1 - i, 1));
     cols.push(fmtMonth(d.getUTCFullYear(), d.getUTCMonth() + 1));
   }
-  const sorted = [...products].sort((a, b) => (a.category ?? "").localeCompare(b.category ?? "") || a.sort_order - b.sort_order);
   const label = (p: Product) => p.name_fr || p.name;
 
   const grid: Cell[][] = [["produit", "type_client", "categorie", ...cols]];
   for (const kind of ["retail", "traiteur"] as SellerKind[]) {
-    for (const p of sorted) grid.push([label(p), kind, p.category ?? "", ...cols.map(() => null)]);
+    for (const p of products) grid.push([label(p), kind, p.category ?? "", ...cols.map(() => null)]);
   }
 
-  const first = sorted[0] ? label(sorted[0]) : "Mozzarella 200 g";
+  const first = products[0] ? label(products[0]) : "Mozzarella 200 g";
   const lines: Cell[][] = [["date_debut", "date_fin", "produit", "type_client", "quantite"]];
 
   const help: Cell[][] = [
@@ -231,7 +230,7 @@ export function buildHistoryTemplate(products: Product[], endMonth: string, mont
     { name: "Ventes", rows: lines, colWidths: [12, 12, 42, 12, 10] },
     {
       name: "Produits",
-      rows: [["designation_fr", "nom", "categorie"], ...sorted.map((p) => [p.name_fr ?? "", p.name, p.category ?? ""])],
+      rows: [["designation_fr", "nom", "categorie"], ...products.map((p) => [p.name_fr ?? "", p.name, p.category ?? ""])],
       colWidths: [42, 42, 16],
     },
     { name: "Aide", rows: help, colWidths: [120] },

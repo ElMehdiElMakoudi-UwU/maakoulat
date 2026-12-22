@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { fmtMoney, fmtNum, sellerSalePrice, today, ttc } from "@/lib/format";
 import type { Product, Seller } from "@/lib/types";
 import Icon from "@/components/Icon";
@@ -62,11 +63,12 @@ function VentesPage() {
     pendingMsg.current = "";
     setMoveOpen(false);
     (async () => {
-      const [{ data: prods }, { data: sales }] = await Promise.all([
+      const [{ data: prods }, { data: sales }, catOrder] = await Promise.all([
         supabase.from("products").select("*").eq("active", true).order("sort_order"),
         supabase.from("sales").select("product_id, quantity").eq("seller_id", sellerId).eq("sale_date", date),
+        loadCategoryOrder(supabase),
       ]);
-      setProducts((prods as Product[]) ?? []);
+      setProducts(sortProducts((prods as Product[]) ?? [], catOrder));
       const q: Record<string, string> = {};
       for (const s of (sales as { product_id: string; quantity: number }[]) ?? []) {
         if (s.quantity) q[s.product_id] = String(s.quantity);

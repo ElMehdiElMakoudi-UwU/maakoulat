@@ -64,8 +64,7 @@ export default function ForecastTab({ state, model }: { state: DemandState; mode
         const f = model.forecast(p.id, from, to, k);
         return { p, ...f, lastYear: model.observedQty(p.id, lyFrom, lyTo, k) };
       })
-      .filter((r) => !hideZero || r.qty > 0 || r.lastYear > 0)
-      .sort((a, b) => b.qty - a.qty);
+      .filter((r) => !hideZero || r.qty > 0 || r.lastYear > 0);
   }, [state.products, model, from, to, k, category, search, hideZero]);
 
   const categories = useMemo(() => model.categories(), [model]);

@@ -200,7 +200,7 @@ export function fillInvoice(
     }
   }
 
-  const lines = [...byId.values()];
+  const lines = pool.flatMap((l) => byId.get(l.product_id) ?? []); // ordre d'affichage du pool
   // ajustement exact du PU sur la ligne au plus gros montant
   const ht = lines.reduce((s, l) => s + l.quantity * l.unit_price, 0);
   const diffHT = target / m - ht;

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { fmtMoney, fmtNum, today } from "@/lib/format";
 import type { InventoryCount, Product } from "@/lib/types";
 import Icon from "@/components/Icon";
@@ -57,11 +58,12 @@ export default function InventairePage() {
     setLoading(true);
     setMsg("");
     (async () => {
-      const [{ data: prods }, { data: rows }] = await Promise.all([
+      const [{ data: prods }, { data: rows }, catOrder] = await Promise.all([
         supabase.from("products").select("*").eq("active", true).order("sort_order"),
         supabase.from("inventory_counts").select("*").eq("count_date", date),
+        loadCategoryOrder(supabase),
       ]);
-      setProducts(((prods as Product[]) ?? []).filter(isStockProduct));
+      setProducts(sortProducts((prods as Product[]) ?? [], catOrder).filter(isStockProduct));
       const q: Record<string, string> = {};
       const c: Record<string, number> = {};
       for (const r of (rows as InventoryCount[]) ?? []) {

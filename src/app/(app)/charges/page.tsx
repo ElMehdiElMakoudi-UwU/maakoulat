@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { byRank, loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { currentMonth, fmtMoney, fmtNum, monthLabel, monthRange } from "@/lib/format";
 import { fetchAll } from "@/lib/demandData";
 import { chargeAppliesTo, prevMonth } from "@/lib/charges";
@@ -42,19 +43,20 @@ export default function ChargesPage() {
 
     // Commissions : ventes du mois + catégories produits + taux
     const { start, end } = monthRange(month);
-    const [selRes, prodRes, rateRes, saleRows, tierRes] = await Promise.all([
+    const [selRes, prodRes, rateRes, saleRows, tierRes, catOrder] = await Promise.all([
       supabase.from("sellers").select("*").order("sort_order"),
-      fetchAll<{ id: string; category: string | null }>((a, b) =>
-        supabase.from("products").select("id,category").order("id").range(a, b)),
+      fetchAll<{ id: string; category: string | null; sort_order: number }>((a, b) =>
+        supabase.from("products").select("id,category,sort_order").order("id").range(a, b)),
       supabase.from("commission_rates").select("category,rate"),
       fetchAll<SaleRow>((a, b) =>
         supabase.from("sales").select("seller_id,product_id,quantity,sale_price")
           .gte("sale_date", start).lt("sale_date", end).order("id").range(a, b)),
       supabase.from("seller_bonus_tiers").select("*").eq("month", month),
+      loadCategoryOrder(supabase),
     ]);
     setTiers((tierRes.data as BonusTier[]) ?? []);
     setSellers((selRes.data as Seller[]) ?? []);
-    setProductCat(Object.fromEntries(prodRes.map((p) => [p.id, p.category])));
+    setProductCat(Object.fromEntries(sortProducts(prodRes, catOrder).map((p) => [p.id, p.category])));
     setRatesMissing(!!rateRes.error);
     setRates((rateRes.data as CommissionRate[]) ?? []);
     setSales(saleRows);
@@ -87,7 +89,7 @@ export default function ChargesPage() {
   const total = fixedTotal + commissionTotal + bonusTotal;
   const sellerName = (id: string) => sellers.find((s) => s.id === id)?.name ?? "—";
 
-  // Toutes les catégories du catalogue (dédoublonnées sans casse), avec leur taux
+  // Toutes les catégories du catalogue (dédoublonnées sans casse, ordre d'affichage), avec leur taux
   const categories = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of Object.values(productCat)) {
@@ -96,10 +98,9 @@ export default function ChargesPage() {
     }
     for (const r of rates) if (!map.has(catKey(r.category))) map.set(catKey(r.category), r.category.trim());
     const rm = rateMap(rates);
-    return [...map.entries()]
-      .map(([key, label]) => ({ key, label, rate: rm.get(key) ?? 0 }))
-      .sort((a, b) => a.label.localeCompare(b.label));
+    return [...map.entries()].map(([key, label]) => ({ key, label, rate: rm.get(key) ?? 0 }));
   }, [productCat, rates]);
+  const cmpCat = byRank(categories.map((c) => c.key));
 
   async function saveRate(label: string, value: string) {
     const rate = Math.min(100, Math.max(0, parseFloat(value) || 0));
@@ -267,7 +268,7 @@ export default function ChargesPage() {
             <tbody className="divide-y divide-border">
               {commissions.map((c) => (
                 <Fragment key={c.seller_id}>
-                  {c.byCategory.map((b, i) => (
+                  {[...c.byCategory].sort((a, b) => cmpCat(catKey(a.category), catKey(b.category))).map((b, i) => (
                     <tr key={`${c.seller_id}-${b.category}`}>
                       <td className="px-4 py-2 font-medium">{i === 0 ? sellerName(c.seller_id) : ""}</td>
                       <td className="px-4 py-2" dir="auto">{b.category || t("no_category")}</td>
