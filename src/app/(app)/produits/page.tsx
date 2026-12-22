@@ -409,20 +409,20 @@ export default function ProduitsPage() {
         {loading ? (
           <Loading />
         ) : (
-          <table className="w-full min-w-[1020px] text-sm">
+          <table className="w-full min-w-[1200px] text-sm xl:min-w-0 [&_tr>:first-child]:ps-3 [&_tr>:last-child]:pe-2">
             <thead>
               <tr className="border-b border-border text-muted">
-                <th className="px-3 py-2 text-start font-medium">{t("photo")}</th>
-                <th className="px-3 py-2 text-start font-medium">{t("product")}</th>
-                <th className="px-3 py-2 text-start font-medium">{t("designation_fr")}</th>
-                <th className="px-3 py-2 text-start font-medium">{t("category")}</th>
-                <th className="px-3 py-2 text-start font-medium">{t("supplier")}</th>
-                <th className="px-3 py-2 text-end font-medium">{t("purchase_price")}</th>
-                <th className="px-3 py-2 text-end font-medium">{t("sale_price")}</th>
-                <th className="px-3 py-2 text-end font-medium">{t("traiteur_price")}</th>
-                <th className="px-3 py-2 text-end font-medium">{t("vat")}</th>
-                <th className="px-3 py-2 text-end font-medium">{t("margin")}</th>
-                <th className="px-3 py-2"></th>
+                <th className="px-1 py-2 2xl:px-3 text-start font-medium">{t("photo")}</th>
+                <th className="px-1 py-2 2xl:px-3 text-start font-medium">{t("product")}</th>
+                <th className="px-1 py-2 2xl:px-3 text-start font-medium">{t("designation_fr")}</th>
+                <th className="px-1 py-2 2xl:px-3 text-start font-medium">{t("category")}</th>
+                <th className="px-1 py-2 2xl:px-3 text-start font-medium">{t("supplier")}</th>
+                <th className="px-1 py-2 2xl:px-3 text-end font-medium">{t("purchase_price")}</th>
+                <th className="px-1 py-2 2xl:px-3 text-end font-medium">{t("sale_price")}</th>
+                <th className="px-1 py-2 2xl:px-3 text-end font-medium">{t("traiteur_price")}</th>
+                <th className="px-1 py-2 2xl:px-3 text-end font-medium">{t("vat")}</th>
+                <th className="px-1 py-2 2xl:px-3 text-end font-medium">{t("margin")}</th>
+                <th className="px-1 py-2 2xl:px-3"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -430,7 +430,7 @@ export default function ProduitsPage() {
                 const margin = p.sale_price ? (p.sale_price - p.purchase_price) / p.sale_price : 0;
                 return (
                   <tr key={p.id}>
-                    <td className="px-3 py-2">
+                    <td className="px-1 py-2 2xl:px-3">
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => { setPhotoFor(p); photoRef.current?.click(); }}
@@ -450,45 +450,41 @@ export default function ProduitsPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-3 py-2">
-                      <input defaultValue={p.name} onBlur={(e) => updateField(p, "name", e.target.value)}
-                        className="w-full min-w-[160px] rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none" />
+                    <td className="px-1 py-2 2xl:px-3">
+                      <NameCell value={p.name} label={t("product")} onSave={(v) => updateField(p, "name", v)} />
                     </td>
-                    <td className="px-3 py-2">
-                      <input defaultValue={p.name_fr ?? ""} onBlur={(e) => updateField(p, "name_fr", e.target.value)}
-                        dir="ltr" placeholder="—"
-                        className="w-full min-w-[150px] rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none" />
+                    <td className="px-1 py-2 2xl:px-3">
+                      <NameCell value={p.name_fr ?? ""} label={t("designation_fr")} dir="ltr" placeholder="—" onSave={(v) => updateField(p, "name_fr", v)} />
                     </td>
-                    <td className="px-3 py-2">
-                      <input defaultValue={p.category ?? ""} onBlur={(e) => updateField(p, "category", e.target.value)}
-                        className="w-28 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none" />
+                    <td className="px-1 py-2 2xl:px-3">
+                      <NameCell value={p.category ?? ""} label={t("category")} onSave={(v) => updateField(p, "category", v)} />
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-1 py-2 2xl:px-3">
                       <select value={p.supplier_id ?? ""} onChange={(e) => updateField(p, "supplier_id", e.target.value)}
-                        className="w-36 rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none">
+                        className="max-w-40 min-[1360px]:max-w-44 field-sizing-content 2xl:max-w-none rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none">
                         <option value="">{t("no_supplier")}</option>
                         {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                     </td>
-                    <td className="px-3 py-2 text-end">
+                    <td className="px-1 py-2 2xl:px-3 text-end">
                       <input type="number" defaultValue={p.purchase_price} onBlur={(e) => updateField(p, "purchase_price", e.target.value)}
-                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
+                        className="field-sizing-content rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
-                    <td className="px-3 py-2 text-end">
+                    <td className="px-1 py-2 2xl:px-3 text-end">
                       <input type="number" defaultValue={p.sale_price} onBlur={(e) => updateField(p, "sale_price", e.target.value)}
-                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
+                        className="field-sizing-content rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
-                    <td className="px-3 py-2 text-end">
+                    <td className="px-1 py-2 2xl:px-3 text-end">
                       <input type="number" defaultValue={p.traiteur_price ?? ""} placeholder={t("same_as_sale_price")}
                         onBlur={(e) => updateField(p, "traiteur_price", e.target.value)}
-                        className="w-20 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
+                        className="field-sizing-content rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
-                    <td className="px-3 py-2 text-end">
+                    <td className="px-1 py-2 2xl:px-3 text-end">
                       <input type="number" defaultValue={p.vat_rate} onBlur={(e) => updateField(p, "vat_rate", e.target.value)}
-                        className="w-16 rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
+                        className="field-sizing-content rounded border border-transparent bg-transparent px-1 py-1 text-end hover:border-border focus:border-focus focus:outline-none" />
                     </td>
-                    <td className="px-3 py-2 text-end text-muted">{fmtPct(margin, lang)}</td>
-                    <td className="px-3 py-2 text-end">
+                    <td className="px-1 py-2 2xl:px-3 text-end text-muted">{fmtPct(margin, lang)}</td>
+                    <td className="px-1 py-2 2xl:px-3 text-end">
                       <button onClick={() => remove(p)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                     </td>
                   </tr>
@@ -503,5 +499,23 @@ export default function ProduitsPage() {
       </div>
       <p className="mt-2 text-xs text-muted">{fmtNum(filtered.length, lang)} {t("nav_products")}</p>
     </div>
+  );
+}
+
+// <textarea> et non <input> : un nom trop long passe à la ligne au lieu d'être coupé.
+function NameCell({ value, label, onSave, ...rest }: {
+  value: string; label: string; onSave: (v: string) => void; dir?: "ltr"; placeholder?: string;
+}) {
+  return (
+    <textarea
+      {...rest}
+      rows={1}
+      aria-label={label}
+      defaultValue={value}
+      onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+      onChange={(e) => { e.target.value = e.target.value.replace(/[\r\n]+/g, " "); }}
+      onBlur={(e) => onSave(e.target.value)}
+      className="block min-w-24 max-w-full rtl:text-right resize-none field-sizing-content rounded border border-transparent bg-transparent px-1 py-1 hover:border-border focus:border-focus focus:outline-none"
+    />
   );
 }
