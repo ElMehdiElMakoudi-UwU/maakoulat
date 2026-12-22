@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/i18n";
 import LangToggle from "@/components/LangToggle";
 import ThemeToggle from "@/components/ThemeToggle";
 import Icon, { type IconName } from "@/components/Icon";
+import InstallButton from "@/components/InstallButton";
 import Feedback from "@/components/Feedback";
 import { COMPANY } from "@/lib/company";
 
@@ -110,6 +111,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const footer = (
     <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
+      <InstallButton />
       <NavLink item={SETTINGS_ITEM} active={isActivePath(pathname, SETTINGS_ITEM.href)} />
       <div className="flex items-center gap-1">
         <LangToggle />
