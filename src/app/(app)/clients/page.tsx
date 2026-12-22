@@ -6,6 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { fmtNum } from "@/lib/format";
 import type { Client } from "@/lib/types";
 import Icon from "@/components/Icon";
+import ClientDiscounts from "@/components/ClientDiscounts";
 import Loading from "@/components/Loading";
 import { confirmDialog } from "@/components/Feedback";
 
@@ -37,6 +38,7 @@ export default function ClientsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ClientForm>(emptyForm);
+  const [discountsFor, setDiscountsFor] = useState<Client | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -221,6 +223,10 @@ export default function ClientsPage() {
         </div>
       )}
 
+      {discountsFor && (
+        <ClientDiscounts key={discountsFor.id} clientId={discountsFor.id} clientName={discountsFor.name} onClose={() => setDiscountsFor(null)} />
+      )}
+
       {loading ? (
         <Loading />
       ) : visible.length === 0 ? (
@@ -262,6 +268,7 @@ export default function ClientsPage() {
                     <button onClick={() => toggleField(c, "active")} title="on/off" className="icon-btn">
                       <span className={`h-2.5 w-2.5 rounded-full ${c.active ? "bg-success" : "bg-muted/40"}`} />
                     </button>
+                    <button onClick={() => setDiscountsFor(c)} className="icon-btn" title={t("cd_title")} aria-label={t("cd_title")}><Icon name="sell" /></button>
                     <button onClick={() => openEdit(c)} className="btn btn-text btn-sm">{t("edit")}</button>
                     <button onClick={() => remove(c)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
                   </td>

@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { fmtMoney, fmtNum, sellerSalePrice, today, ttc } from "@/lib/format";
-import type { Product, Seller } from "@/lib/types";
+import type { Client, Product, Seller } from "@/lib/types";
 import {
   CASH_KINDS, balances, cashAmount, colSign, departure, sold,
   type SellerTrip, type TripCash, type TripCashKind, type TripColumn, type TripColumnKind, type TripLine,
@@ -69,8 +69,10 @@ export default function TourneesPage() {
 
   const [colForm, setColForm] = useState<{ open: boolean; kind: TripColumnKind; label: string; target: string }>(
     { open: false, kind: "in", label: "", target: "" });
-  const [cashForm, setCashForm] = useState<{ kind: TripCashKind; label: string; quantity: string; unit: string; amount: string }>(
-    { kind: "expense", label: "", quantity: "", unit: "", amount: "" });
+  const [cashForm, setCashForm] = useState<{ kind: TripCashKind; label: string; quantity: string; unit: string; amount: string; client: string; product: string }>(
+    { kind: "expense", label: "", quantity: "", unit: "", amount: "", client: "", product: "" });
+  const [clients, setClients] = useState<Pick<Client, "id" | "name">[]>([]);
+  const [discounts, setDiscounts] = useState<{ client_id: string; product_id: string; amount: number }[]>([]);
   const [search, setSearch] = useState("");
   const [onlyFilled, setOnlyFilled] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -86,10 +88,14 @@ export default function TourneesPage() {
 
   useEffect(() => {
     (async () => {
-      const [{ data: s }, { data: p }] = await Promise.all([
+      const [{ data: s }, { data: p }, { data: c }, { data: d }] = await Promise.all([
         supabase.from("sellers").select("*").eq("active", true).order("sort_order"),
         supabase.from("products").select("*").order("sort_order"),
+        supabase.from("clients").select("id,name").eq("active", true).order("name"),
+        supabase.from("client_product_discounts").select("client_id,product_id,amount"),
       ]);
+      setClients((c as Pick<Client, "id" | "name">[]) ?? []);
+      setDiscounts((d as { client_id: string; product_id: string; amount: number }[]) ?? []);
       const list = (s as DepotSeller[]) ?? [];
       setSellers(list);
       setSellerId((cur) => cur || list[0]?.id || "");
@@ -211,8 +217,14 @@ export default function TourneesPage() {
   async function addCash() {
     if (!trip) return;
     const f = cashForm;
+    const isDiscount = f.kind === "discount";
+    const label = isDiscount
+      ? [clients.find((c) => c.id === f.client)?.name, products.find((p) => p.id === f.product)?.name].filter(Boolean).join(" · ")
+      : f.label.trim();
     const row = {
-      trip_id: trip.id, kind: f.kind, label: f.label.trim(),
+      trip_id: trip.id, kind: f.kind, label,
+      client_id: isDiscount && f.client ? f.client : null,
+      product_id: isDiscount && f.product ? f.product : null,
       quantity: f.kind === "discount" ? num(f.quantity) : null,
       unit_amount: f.kind === "discount" ? num(f.unit) : null,
       amount: f.kind === "discount" ? num(f.quantity) * num(f.unit) : num(f.amount),
@@ -221,7 +233,7 @@ export default function TourneesPage() {
     const { data, error } = await supabase.from("seller_trip_cash").insert(row).select("*").single();
     if (error) { setMsg(error.message); return; }
     setCash((c) => [...c, data as TripCash]);
-    setCashForm({ kind: f.kind, label: "", quantity: "", unit: "", amount: "" });
+    setCashForm({ kind: f.kind, label: "", quantity: "", unit: "", amount: "", client: f.client, product: "" });
     await recomputeTotals(supabase, trip.id);
     await loadTrips(trip.id);
   }
@@ -270,6 +282,14 @@ export default function TourneesPage() {
     }
     return Array.from(map.entries());
   }, [rows, search, onlyFilled]);
+
+  /** Retour vide = 0 pour les produits emportés (après avoir saisi les restants). */
+  function fillZeroReturns() {
+    const empty = rows.filter((r) => r.dep !== 0 && r.back === null).map((r) => r.p.id);
+    if (!empty.length) return;
+    setRet((g) => ({ ...g, ...Object.fromEntries(empty.map((id) => [id, "0"])) }));
+    setDirty(true);
+  }
 
   function edit(setter: (fn: (g: Grid) => Grid) => void, pid: string, v: string) {
     setDirty(true);
@@ -341,6 +361,8 @@ export default function TourneesPage() {
     await loadTrips(trip.id);
   }
 
+  // Produits ayant une remise pour le client choisi (sinon tout le catalogue)
+  const discountProducts = products.filter((p) => discounts.some((d) => d.client_id === cashForm.client && d.product_id === p.id));
   const otherSellers = sellers.filter((s) => s.id !== sellerId);
   const inputCls = "w-16 rounded border border-border bg-surface px-1 py-1 text-center outline-none focus:border-focus disabled:bg-transparent disabled:border-transparent";
   const cashLabel = (k: TripCashKind) => t(`trip_cash_${k}`);
@@ -445,6 +467,11 @@ export default function TourneesPage() {
                 + {t("trip_add_column")}
               </button>
             )}
+            {!readOnly && (
+              <button onClick={fillZeroReturns} className="btn btn-outline btn-sm">
+                <Icon name="fact_check" /> {t("trip_fill_zero")}
+              </button>
+            )}
             <button onClick={() => print("sortie")}
               className="btn btn-outline btn-sm">
               <Icon name="print" /> {t("trip_sheet_out")}
@@ -481,9 +508,9 @@ export default function TourneesPage() {
           )}
 
           {/* Grille produits */}
-          <div className="card overflow-x-auto">
+          <div className="card max-h-[calc(100dvh-11rem)] overflow-auto">
             <table className="w-full text-sm">
-              <thead className="bg-background text-xs text-muted">
+              <thead className="sticky top-0 z-10 bg-surface text-xs text-muted shadow-[0_1px_0_var(--border)]">
                 <tr>
                   <th className="px-2 py-2 text-start">{t("product")}</th>
                   <th className="px-2 py-2">{t("trip_price")}</th>
@@ -577,11 +604,29 @@ export default function TourneesPage() {
                   className="rounded-lg border border-border bg-surface px-2 py-1.5">
                   {CASH_KINDS.map((k) => <option key={k} value={k}>{cashLabel(k)}</option>)}
                 </select>
-                <input value={cashForm.label} onChange={(e) => setCashForm((f) => ({ ...f, label: e.target.value }))}
-                  placeholder={cashForm.kind === "discount" ? t("trip_discount_ph") : t("trip_label_ph")}
-                  className="min-w-[160px] flex-1 rounded-lg border border-border bg-surface px-3 py-1.5" />
+                {cashForm.kind !== "discount" && (
+                  <input value={cashForm.label} onChange={(e) => setCashForm((f) => ({ ...f, label: e.target.value }))}
+                    placeholder={t("trip_label_ph")}
+                    className="min-w-[160px] flex-1 rounded-lg border border-border bg-surface px-3 py-1.5" />
+                )}
                 {cashForm.kind === "discount" ? (
                   <>
+                    <select value={cashForm.client} aria-label={t("trip_client")}
+                      onChange={(e) => setCashForm((f) => ({ ...f, client: e.target.value, product: "", unit: "" }))}
+                      className="rounded-lg border border-border bg-surface px-2 py-1.5">
+                      <option value="">{t("trip_client")}…</option>
+                      {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                    <select value={cashForm.product} aria-label={t("product")}
+                      onChange={(e) => {
+                        const product = e.target.value;
+                        const d = discounts.find((x) => x.client_id === cashForm.client && x.product_id === product);
+                        setCashForm((f) => ({ ...f, product, unit: d ? String(Number(d.amount)) : f.unit }));
+                      }}
+                      className="max-w-[260px] rounded-lg border border-border bg-surface px-2 py-1.5">
+                      <option value="">{t("product")}…</option>
+                      {(discountProducts.length ? discountProducts : products).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
                     <input type="number" inputMode="decimal" value={cashForm.quantity} placeholder={t("trip_qty")}
                       onChange={(e) => setCashForm((f) => ({ ...f, quantity: e.target.value }))}
                       className="w-20 rounded-lg border border-border bg-surface px-2 py-1.5" />
@@ -643,8 +688,8 @@ export default function TourneesPage() {
 function FragmentRows({ cat, span, children }: { cat: string; span: number; children: ReactNode }) {
   return (
     <>
-      <tr className="bg-background">
-        <td colSpan={span} className="px-2 py-1.5 text-sm font-bold">{cat}</td>
+      <tr className="bg-primary-container text-on-primary-container">
+        <td colSpan={span} className="border-y-2 border-primary/40 px-3 py-2 text-sm font-bold uppercase tracking-wide">{cat}</td>
       </tr>
       {children}
     </>
