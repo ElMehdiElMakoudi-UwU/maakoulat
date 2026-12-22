@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
+import { buildLines, emptyLine, isOrdered, type EditLine } from "@/lib/bcLines";
 import { fmtMoney, today } from "@/lib/format";
 import { useCompany, fillTemplate, DEFAULT_BC_SUBJECT, DEFAULT_BC_BODY } from "@/lib/settings";
 import { buildBcPdf, pdfToBase64, fetchLogoDataUrl } from "@/lib/bcPdf";
@@ -12,11 +13,6 @@ import type { PurchaseOrder, PurchaseOrderItem, Product, Supplier, OrderStatus }
 import Icon from "@/components/Icon";
 import Loading from "@/components/Loading";
 import { confirmDialog, notify } from "@/components/Feedback";
-
-/** Ligne éditable dans l'éditeur (sans id lié à la DB tant que non enregistré). */
-type EditLine = { unit: string; designation: string; quantity: string; unit_price: string };
-
-const emptyLine = (): EditLine => ({ unit: "", designation: "", quantity: "", unit_price: "" });
 
 export default function BonsCommandePage() {
   const { t, lang } = useI18n();
@@ -39,7 +35,7 @@ export default function BonsCommandePage() {
     status: "draft" as OrderStatus,
     note: "",
   });
-  const [lines, setLines] = useState<EditLine[]>([emptyLine()]);
+  const [lines, setLines] = useState<EditLine[]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [sending, setSending] = useState(false);
@@ -76,13 +72,16 @@ export default function BonsCommandePage() {
   const supName = (id: string | null) =>
     (id && suppliers.find((s) => s.id === id)?.name) || t("no_supplier");
 
+  const productsOf = (supplierId: string | null) =>
+    supplierId ? products.filter((p) => p.supplier_id === supplierId) : [];
+
   const itemsOf = (orderId: string) => items.filter((i) => i.order_id === orderId);
   const totalHTOf = (orderId: string) =>
     itemsOf(orderId).reduce((s, i) => s + Number(i.quantity) * Number(i.unit_price), 0);
 
   // ---- Calculs de l'éditeur ----
   const vatRate = parseFloat(header.vat_rate) || 0;
-  const editTotalHT = lines.reduce(
+  const editTotalHT = lines.filter(isOrdered).reduce(
     (s, l) => s + (parseFloat(l.quantity) || 0) * (parseFloat(l.unit_price) || 0),
     0
   );
@@ -94,7 +93,7 @@ export default function BonsCommandePage() {
     setShowSuggest(false);
     setEditId("");
     setHeader({ bc_number: "", supplier_id: "", order_date: today(), vat_rate: "20", status: "draft", note: "" });
-    setLines([emptyLine()]);
+    setLines([]);
     setSaved(false);
   }
   function openEdit(o: PurchaseOrder) {
@@ -108,13 +107,7 @@ export default function BonsCommandePage() {
       status: o.status,
       note: o.note ?? "",
     });
-    const ls = itemsOf(o.id).map((i) => ({
-      unit: i.unit ?? "",
-      designation: i.designation,
-      quantity: String(i.quantity),
-      unit_price: String(i.unit_price),
-    }));
-    setLines(ls.length ? ls : [emptyLine()]);
+    setLines(buildLines(productsOf(o.supplier_id), itemsOf(o.id)));
     setSaved(false);
   }
   async function duplicate(o: PurchaseOrder) {
@@ -127,42 +120,10 @@ export default function BonsCommandePage() {
   function updateLine(idx: number, patch: Partial<EditLine>) {
     setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
   }
-  function onDesignationChange(idx: number, value: string) {
-    // Auto-remplissage depuis le catalogue du fournisseur si la désignation correspond.
-    const match = supplierProducts.find(
-      (p) => p.name === value || p.name_fr === value
-    );
-    setLines((ls) =>
-      ls.map((l, i) => {
-        if (i !== idx) return l;
-        const next = { ...l, designation: value };
-        if (match) {
-          if (!l.unit && match.unit) next.unit = match.unit;
-          if (!l.unit_price || parseFloat(l.unit_price) === 0)
-            next.unit_price = String(match.purchase_price);
-        }
-        return next;
-      })
-    );
-  }
-  // Applique les quantités suggérées : met à jour les lignes existantes, ajoute les autres.
+  // Applique les quantités suggérées aux lignes des produits concernés.
   function applySuggestion(sugg: { product: Product; quantity: number }[]) {
-    setLines((ls) => {
-      const next = ls.filter((l) => l.designation.trim());
-      for (const { product, quantity } of sugg) {
-        const label = product.name_fr || product.name;
-        const idx = next.findIndex((l) => l.designation === label || l.designation === product.name);
-        if (idx >= 0) next[idx] = { ...next[idx], quantity: String(quantity) };
-        else
-          next.push({
-            unit: product.unit ?? "",
-            designation: label,
-            quantity: String(quantity),
-            unit_price: String(product.purchase_price),
-          });
-      }
-      return next.length ? next : [emptyLine()];
-    });
+    const qty = new Map(sugg.map((x) => [x.product.id, String(x.quantity)]));
+    setLines((ls) => ls.map((l) => ({ ...l, quantity: (l.productId && qty.get(l.productId)) || l.quantity })));
     setShowSuggest(false);
   }
 
@@ -170,15 +131,15 @@ export default function BonsCommandePage() {
     setLines((ls) => [...ls, emptyLine()]);
   }
   function removeLine(idx: number) {
-    setLines((ls) => (ls.length === 1 ? [emptyLine()] : ls.filter((_, i) => i !== idx)));
+    setLines((ls) => ls.filter((_, i) => i !== idx));
   }
 
-  // Change de fournisseur : on vide les lignes (les produits diffèrent d'un fournisseur à l'autre).
+  // Change de fournisseur : le tableau repart avec tous les produits du nouveau fournisseur.
   async function onSupplierChange(supplierId: string) {
-    const hasEntries = lines.some((l) => l.designation.trim());
+    const hasEntries = lines.some((l) => (l.productId ? isOrdered(l) : l.designation.trim()));
     if (hasEntries && supplierId !== header.supplier_id && !(await confirmDialog(t("change_supplier_warn")))) return;
     setHeader((h) => ({ ...h, supplier_id: supplierId }));
-    if (supplierId !== header.supplier_id) setLines([emptyLine()]);
+    if (supplierId !== header.supplier_id) setLines(buildLines(productsOf(supplierId)));
   }
 
   // ---- Enregistrement (cœur réutilisé par « Enregistrer » et « Envoyer ») ----
@@ -203,7 +164,8 @@ export default function BonsCommandePage() {
 
     if (orderId) {
       const rows = lines
-        .filter((l) => l.designation.trim())
+        // Un article hors catalogue saisi sans quantité est gardé : rien ne permettrait de le retrouver.
+        .filter((l) => isOrdered(l) || (!l.productId && l.designation.trim()))
         .map((l, i) => ({
           order_id: orderId,
           unit: l.unit.trim() || null,
@@ -263,9 +225,9 @@ export default function BonsCommandePage() {
   }
 
   async function downloadPdf() {
-    const validLines = lines.filter((l) => l.designation.trim());
+    const validLines = lines.filter(isOrdered);
     if (validLines.length === 0) {
-      notify(t("no_data"));
+      notify(t("bc_no_quantity"));
       return;
     }
     const supplier = suppliers.find((s) => s.id === header.supplier_id);
@@ -285,9 +247,9 @@ export default function BonsCommandePage() {
       notify(t("no_supplier_email"));
       return;
     }
-    const validLines = lines.filter((l) => l.designation.trim());
+    const validLines = lines.filter(isOrdered);
     if (validLines.length === 0) {
-      notify(t("no_data"));
+      notify(t("bc_no_quantity"));
       return;
     }
     if (!(await confirmDialog(`${t("confirm_send_prefix")} ${to} ?`))) return;
@@ -353,15 +315,7 @@ export default function BonsCommandePage() {
   const statusLabel = (s: OrderStatus) =>
     s === "sent" ? t("status_sent") : s === "received" ? t("status_received") : t("status_draft");
 
-  // Produits liés au fournisseur sélectionné (seuls ceux-ci sont proposés dans les lignes).
-  const supplierProducts = header.supplier_id
-    ? products.filter((p) => p.supplier_id === header.supplier_id)
-    : [];
-
-  // datalist de désignations (catalogue du fournisseur)
-  const productLabels = Array.from(
-    new Set(supplierProducts.map((p) => p.name_fr || p.name).filter(Boolean))
-  );
+  const supplierProducts = productsOf(header.supplier_id);
 
   if (loading) return <Loading />;
 
@@ -498,10 +452,6 @@ export default function BonsCommandePage() {
         />
       )}
 
-      <datalist id="product-list">
-        {productLabels.map((l) => <option key={l} value={l} />)}
-      </datalist>
-
       {/* Document (visible à l'écran ET à l'impression) */}
       <div className="print-area card p-5">
         {/* En-tête document (identique au modèle Excel : nom société + logo) */}
@@ -542,39 +492,42 @@ export default function BonsCommandePage() {
               {lines.map((l, idx) => {
                 const lt = (parseFloat(l.quantity) || 0) * (parseFloat(l.unit_price) || 0);
                 return (
-                  <tr key={idx} className={l.designation.trim() ? "" : "no-print"}>
+                  <tr key={idx} className={isOrdered(l) ? "not-print:bg-background" : "no-print"}>
                     <td className="px-2 py-1.5">
                       <input className="input print:hidden" value={l.unit}
-                        disabled={!header.supplier_id}
                         onChange={(e) => updateLine(idx, { unit: e.target.value })} />
                       <span className="hidden print:block">{l.unit}</span>
                     </td>
                     <td className="px-2 py-1.5">
-                      <input className="input print:hidden" list="product-list"
-                        disabled={!header.supplier_id}
-                        placeholder={header.supplier_id ? t("pick_product") : t("select_supplier_first")} value={l.designation}
-                        onChange={(e) => onDesignationChange(idx, e.target.value)} />
-                      <span className="hidden whitespace-normal break-words print:block">{l.designation}</span>
+                      {!l.productId && (
+                        <input className="input print:hidden" placeholder={t("designation")} value={l.designation}
+                          onChange={(e) => updateLine(idx, { designation: e.target.value })} />
+                      )}
+                      <span className={`whitespace-normal break-words ${l.productId ? "" : "hidden print:block"}`}>{l.designation}</span>
                     </td>
                     <td className="px-2 py-1.5">
-                      <input className="input text-end print:hidden" type="number" value={l.quantity}
-                        disabled={!header.supplier_id}
+                      <input className="input text-end print:hidden" type="number" min={0} step="any" value={l.quantity} placeholder="0"
+                        aria-label={`${t("quantity")} ${l.designation}`}
                         onChange={(e) => updateLine(idx, { quantity: e.target.value })} />
                       <span className="hidden text-end print:block">{l.quantity}</span>
                     </td>
                     <td className="px-2 py-1.5">
                       <input className="input text-end print:hidden" type="number" value={l.unit_price}
-                        disabled={!header.supplier_id}
                         onChange={(e) => updateLine(idx, { unit_price: e.target.value })} />
                       <span className="hidden text-end whitespace-nowrap print:block">{l.unit_price ? fmtMoney(parseFloat(l.unit_price) || 0, lang) : ""}</span>
                     </td>
                     <td className="px-2 py-1.5 text-end font-semibold whitespace-nowrap">{fmtMoney(lt, lang)}</td>
                     <td className="no-print px-2 py-1.5 text-end">
-                      <button onClick={() => removeLine(idx)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
+                      {!l.productId && (
+                        <button onClick={() => removeLine(idx)} className="icon-btn text-danger" aria-label={t("delete")}><Icon name="delete" /></button>
+                      )}
                     </td>
                   </tr>
                 );
               })}
+              {!header.supplier_id && lines.length === 0 && (
+                <tr className="no-print"><td colSpan={6} className="p-6 text-center text-muted">{t("select_supplier_first")}</td></tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -584,7 +537,7 @@ export default function BonsCommandePage() {
         )}
         <button onClick={addLine} disabled={!header.supplier_id}
           className="btn btn-text btn-sm no-print mt-3">
-          {t("add_line")}
+          {t("bc_add_off_catalogue")}
         </button>
 
         {/* Totaux */}
