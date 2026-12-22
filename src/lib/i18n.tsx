@@ -27,12 +27,12 @@ export const DICT: Dict = {
   nav_invoices: { fr: "Factures", ar: "الفواتير" },
   nav_reports: { fr: "Rapports", ar: "التقارير" },
   logout: { fr: "Déconnexion", ar: "تسجيل الخروج" },
-  nav_group_main: { fr: "Activité", ar: "النشاط" },
-  nav_group_analysis: { fr: "Suivi & analyse", ar: "التتبع والتحليل" },
-  nav_group_finance: { fr: "Finances", ar: "المالية" },
-  nav_group_docs: { fr: "Documents", ar: "الوثائق" },
-  nav_group_directory: { fr: "Répertoire", ar: "الدليل" },
-  nav_group_settings: { fr: "Paramètres", ar: "الإعدادات" },
+  nav_group_sales: { fr: "Ventes", ar: "المبيعات" },
+  nav_group_purchases: { fr: "Achats", ar: "المشتريات" },
+  nav_group_stock: { fr: "Stock & logistique", ar: "المخزون واللوجستيك" },
+  nav_group_treasury: { fr: "Trésorerie & banque", ar: "الخزينة والبنك" },
+  nav_group_accounting: { fr: "Comptabilité", ar: "المحاسبة" },
+  nav_group_analysis: { fr: "Analyses & rapports", ar: "التحليلات والتقارير" },
   nav_settings: { fr: "Paramètres", ar: "الإعدادات" },
 
   // Paramètres / Sauvegarde

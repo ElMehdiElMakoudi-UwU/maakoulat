@@ -12,58 +12,67 @@ import { COMPANY } from "@/lib/company";
 type NavItem = { href: string; key: string; icon: string };
 type NavGroup = { key: string; icon: string; items: NavItem[] };
 
-// Liens directs (les plus utilisés), toujours visibles
-const NAV_TOP: NavItem[] = [
-  { href: "/", key: "nav_dashboard", icon: "📊" },
-  { href: "/ventes", key: "nav_sales", icon: "🧾" },
-  { href: "/tournees", key: "nav_trips", icon: "🚐" },
-];
+const DASHBOARD_ITEM: NavItem = { href: "/", key: "nav_dashboard", icon: "📊" };
 
-// Sous-menus repliables
+// Catégories repliables, par domaine métier
 const NAV_GROUPS: NavGroup[] = [
   {
-    key: "nav_group_analysis",
-    icon: "📈",
+    key: "nav_group_sales",
+    icon: "🧾",
     items: [
+      { href: "/ventes", key: "nav_sales", icon: "🧾" },
+      { href: "/tournees", key: "nav_trips", icon: "🚐" },
       { href: "/journal", key: "nav_history", icon: "📖" },
-      { href: "/analyse", key: "nav_analysis", icon: "📈" },
-      { href: "/analyse-produits", key: "nav_product_analysis", icon: "🔬" },
-      { href: "/prevision", key: "nav_forecast", icon: "🔮" },
-      { href: "/rapports", key: "nav_reports", icon: "📄" },
-      { href: "/rapport-annuel", key: "nav_annual_report", icon: "📅" },
+      { href: "/clients", key: "nav_clients", icon: "👥" },
     ],
   },
   {
-    key: "nav_group_finance",
-    icon: "💰",
+    key: "nav_group_purchases",
+    icon: "🛒",
     items: [
-      { href: "/tresorerie", key: "nav_treasury", icon: "💰" },
-      { href: "/cheques", key: "nav_cheques", icon: "✍️" },
-      { href: "/credits", key: "nav_loans", icon: "🏧" },
-      { href: "/banque", key: "nav_bank", icon: "🏦" },
-      { href: "/charges", key: "nav_charges", icon: "💸" },
-      { href: "/tva", key: "nav_tva", icon: "🏛️" },
-      { href: "/paie", key: "nav_payroll", icon: "🧾" },
-      { href: "/dossier-comptable", key: "nav_dossier", icon: "🗂️" },
-    ],
-  },
-  {
-    key: "nav_group_docs",
-    icon: "📑",
-    items: [
+      { href: "/fournisseurs", key: "nav_suppliers", icon: "🏭" },
       { href: "/bons-commande", key: "nav_orders", icon: "📝" },
       { href: "/demandes-devis", key: "nav_quotes", icon: "📨" },
     ],
   },
   {
-    key: "nav_group_directory",
-    icon: "🗂️",
+    key: "nav_group_stock",
+    icon: "📦",
     items: [
       { href: "/produits", key: "nav_products", icon: "📦" },
       { href: "/inventaire", key: "nav_inventory", icon: "🗃️" },
-      { href: "/fournisseurs", key: "nav_suppliers", icon: "🚚" },
-      { href: "/clients", key: "nav_clients", icon: "👥" },
+      { href: "/prevision", key: "nav_forecast", icon: "🔮" },
       { href: "/flotte", key: "nav_fleet", icon: "🚚" },
+    ],
+  },
+  {
+    key: "nav_group_treasury",
+    icon: "💰",
+    items: [
+      { href: "/tresorerie", key: "nav_treasury", icon: "💰" },
+      { href: "/banque", key: "nav_bank", icon: "🏦" },
+      { href: "/cheques", key: "nav_cheques", icon: "✍️" },
+      { href: "/credits", key: "nav_loans", icon: "🏧" },
+    ],
+  },
+  {
+    key: "nav_group_accounting",
+    icon: "🏛️",
+    items: [
+      { href: "/charges", key: "nav_charges", icon: "💸" },
+      { href: "/paie", key: "nav_payroll", icon: "👷" },
+      { href: "/tva", key: "nav_tva", icon: "🏛️" },
+      { href: "/dossier-comptable", key: "nav_dossier", icon: "🗂️" },
+    ],
+  },
+  {
+    key: "nav_group_analysis",
+    icon: "📈",
+    items: [
+      { href: "/analyse", key: "nav_analysis", icon: "📈" },
+      { href: "/analyse-produits", key: "nav_product_analysis", icon: "🔬" },
+      { href: "/rapports", key: "nav_reports", icon: "📄" },
+      { href: "/rapport-annuel", key: "nav_annual_report", icon: "📅" },
     ],
   },
 ];
@@ -161,8 +170,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
 function NavTree({ pathname, className = "" }: { pathname: string; className?: string }) {
   const { t } = useI18n();
-  // Un seul sous-menu ouvert à la fois ; celui de la page courante s'ouvre automatiquement.
-  const [openKey, setOpenKey] = useState<string | null>(() => activeGroupKey(pathname));
+  // Un seul sous-menu ouvert à la fois ; celui de la page courante s'ouvre automatiquement
+  // (Ventes par défaut, pour garder la saisie à un clic du tableau de bord).
+  const [openKey, setOpenKey] = useState<string | null>(
+    () => activeGroupKey(pathname) ?? "nav_group_sales"
+  );
 
   useEffect(() => {
     const key = activeGroupKey(pathname);
@@ -171,9 +183,7 @@ function NavTree({ pathname, className = "" }: { pathname: string; className?: s
 
   return (
     <nav className={`flex flex-col gap-1 ${className}`}>
-      {NAV_TOP.map((item) => (
-        <NavLink key={item.href} item={item} active={isActivePath(pathname, item.href)} />
-      ))}
+      <NavLink item={DASHBOARD_ITEM} active={isActivePath(pathname, DASHBOARD_ITEM.href)} />
 
       <div className="my-2 border-t border-border" />
 
