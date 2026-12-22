@@ -41,7 +41,7 @@ export default function TripPrint(props: {
   const rows = props.rows.filter((r) => (mode === "sortie" ? r.dep !== 0 : r.dep !== 0 || r.back !== null || r.inCar !== 0));
   const byCat = new Map<string, PrintRow[]>();
   for (const r of rows) byCat.set(r.category, [...(byCat.get(r.category) ?? []), r]);
-  const span = mode === "sortie" ? 7 : columns.length + 7;
+  const span = mode === "sortie" ? 6 : columns.length + 7;
   const n = (v: number | null) => (v ? fmtNum(v, lang) : "");
   const stockValue = rows.reduce((s, r) => s + r.dep * r.price, 0);
   const th = "border border-gray-400 px-1.5 py-1";
@@ -70,7 +70,6 @@ export default function TripPrint(props: {
             {mode === "sortie" ? (
               <>
                 <th className={th}>{t("trip_departure")}</th>
-                <th className={th}>{t("trip_value")}</th>
                 <th className={th}>{t("trip_refill")}</th>
                 <th className={th}>{t("trip_returned")}</th>
                 <th className={th}>{t("trip_sold")}</th>
@@ -97,7 +96,6 @@ export default function TripPrint(props: {
                 {mode === "sortie" ? (
                   <>
                     <td className={`${td} text-center font-bold`}>{n(r.dep)}</td>
-                    <td className={`${td} text-end`}>{fmtNum(r.dep * r.price, lang)}</td>
                     <td className={`${td} w-20`} />
                     <td className={`${td} w-16`} />
                     <td className={`${td} w-16`} />
