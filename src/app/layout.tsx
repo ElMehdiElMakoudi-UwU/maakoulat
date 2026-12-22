@@ -18,8 +18,11 @@ const cairo = Cairo({
   display: "swap",
 });
 
+// Chrome n'envoie cet évènement qu'une fois, parfois avant React : gardé pour InstallButton.
+const INSTALL_PROMPT_SCRIPT = `addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.installPrompt=e})`;
+
 export const metadata: Metadata = {
-  title: "Maakoulatcom — Gestion",
+  title: "Maakoulatcom",
   description: "Suivi des ventes, fournisseurs et charges",
 };
 
@@ -32,6 +35,7 @@ export default function RootLayout({
     <html lang="fr" dir="ltr" className={`${googleSans.variable} ${cairo.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_PROMPT_SCRIPT }} />
       </head>
       <body className="min-h-full">
         <I18nProvider>{children}</I18nProvider>
