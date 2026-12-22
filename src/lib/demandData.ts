@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { autoSeasonPeriods, dayIndex, type DemandInputs, type QtyRecord } from "./demandForecast";
+import { loadCategoryOrder, sortProducts } from "./displayOrder";
 import { today } from "./format";
 import type {
   DemandCoefficient,
@@ -29,7 +30,7 @@ export async function fetchAll<T>(build: (from: number, to: number) => PromiseLi
 }
 
 export interface DemandState {
-  products: Product[];
+  products: Product[]; // dans l'ordre d'affichage
   live: QtyRecord[];
   history: SalesHistory[];
   seasons: DemandSeason[];
@@ -39,7 +40,7 @@ export interface DemandState {
 
 /** Charge tout ce qu'il faut pour construire le modèle de prévision. */
 export async function loadDemandState(supabase: SupabaseClient): Promise<DemandState> {
-  const [products, sellers, sales, history, seasons, periods, manual] = await Promise.all([
+  const [rawProducts, sellers, sales, history, seasons, periods, manual, catOrder] = await Promise.all([
     fetchAll<Product>((a, b) => supabase.from("products").select("*").order("sort_order").range(a, b)),
     fetchAll<Seller>((a, b) => supabase.from("sellers").select("*").range(a, b)),
     fetchAll<{ product_id: string; seller_id: string; sale_date: string; quantity: number }>((a, b) =>
@@ -49,7 +50,9 @@ export async function loadDemandState(supabase: SupabaseClient): Promise<DemandS
     fetchAll<DemandSeason>((a, b) => supabase.from("demand_seasons").select("*").order("sort_order").range(a, b)),
     fetchAll<DemandSeasonPeriod>((a, b) => supabase.from("demand_season_periods").select("*").order("start_date").range(a, b)),
     fetchAll<DemandCoefficient>((a, b) => supabase.from("demand_coefficients").select("*").range(a, b)),
+    loadCategoryOrder(supabase),
   ]);
+  const products = sortProducts(rawProducts, catOrder);
 
   const kindOf = new Map(sellers.map((s) => [s.id, s.kind]));
   const live: QtyRecord[] = sales.map((s) => ({

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { currentMonth, fmtMoney, fmtNum, monthLabel, monthRange } from "@/lib/format";
 import { fetchAll } from "@/lib/demandData";
 import { buildXlsx, type Cell } from "@/lib/xlsx";
@@ -57,8 +58,8 @@ interface SaleRow {
   quantity: number;
   sale_price: number;
   products:
-    | { name: string; name_fr: string | null; vat_rate: number; unit: string | null }
-    | { name: string; name_fr: string | null; vat_rate: number; unit: string | null }[]
+    | { name: string; name_fr: string | null; vat_rate: number; unit: string | null; category: string | null; sort_order: number }
+    | { name: string; name_fr: string | null; vat_rate: number; unit: string | null; category: string | null; sort_order: number }[]
     | null;
 }
 
@@ -87,6 +88,7 @@ export default function DossierComptablePage() {
   const [items, setItems] = useState<SalesInvoiceItem[]>([]);
   const [finalOtherItems, setFinalOtherItems] = useState<SalesInvoiceItem[]>([]);
   const [sales, setSales] = useState<SaleRow[]>([]);
+  const [catOrder, setCatOrder] = useState<string[]>([]);
   const [startNumber, setStartNumber] = useState("120");
   const [locked, setLocked] = useState<Set<string>>(new Set());
 
@@ -105,7 +107,7 @@ export default function DossierComptablePage() {
   const load = useCallback(async () => {
     setLoading(true);
     const { start, end } = monthRange(month);
-    const [supRes, cliRes, chqRes, txRes, pRes, invRes, setRes] = await Promise.all([
+    const [supRes, cliRes, chqRes, txRes, pRes, invRes, setRes, catOrd] = await Promise.all([
       supabase.from("suppliers").select("*").order("sort_order"),
       supabase.from("clients").select("*").order("sort_order"),
       supabase.from("supplier_cheques").select("*"),
@@ -113,13 +115,14 @@ export default function DossierComptablePage() {
       supabase.from("purchase_invoices").select("*").eq("month", month).order("inv_date").order("sort_order"),
       supabase.from("dossier_sales_invoices").select("*").eq("month", month).order("inv_date").order("created_at"),
       supabase.from("app_settings").select("value").eq("key", "invoice_start_number").maybeSingle(),
+      loadCategoryOrder(supabase),
     ]);
     let saleRows: SaleRow[] = [];
     try {
       saleRows = await fetchAll<SaleRow>((a, b) =>
         supabase
           .from("sales")
-          .select("product_id, quantity, sale_price, products(name, name_fr, vat_rate, unit)")
+          .select("product_id, quantity, sale_price, products(name, name_fr, vat_rate, unit, category, sort_order)")
           .gte("sale_date", start)
           .lt("sale_date", end)
           .order("id")
@@ -135,6 +138,7 @@ export default function DossierComptablePage() {
     setCheques((chqRes.data as SupplierCheque[]) ?? []);
     setTxs((txRes.data as BankTransaction[]) ?? []);
     setPurchases((pRes.data as PurchaseInvoice[]) ?? []);
+    setCatOrder(catOrd);
     setSales(saleRows);
     setStartNumber((setRes.data as { value: string } | null)?.value ?? "120");
 
@@ -209,7 +213,7 @@ export default function DossierComptablePage() {
 
   // pool = ventes réelles du mois (moins ce qui est déjà sur des factures finalisées hors dossier)
   const pool = useMemo<PoolLine[]>(() => {
-    const map = new Map<string, PoolLine & { _ht: number }>();
+    const map = new Map<string, PoolLine & { _ht: number; category: string | null; sort_order: number }>();
     for (const s of sales) {
       const p = Array.isArray(s.products) ? s.products[0] : s.products;
       const qty = Number(s.quantity) || 0;
@@ -221,6 +225,8 @@ export default function DossierComptablePage() {
         pu: 0,
         qty: 0,
         _ht: 0,
+        category: p?.category ?? null,
+        sort_order: p?.sort_order ?? 0,
       };
       cur.qty += qty;
       cur._ht += qty * (Number(s.sale_price) || 0);
@@ -229,14 +235,13 @@ export default function DossierComptablePage() {
     const used = new Map<string, number>();
     for (const it of finalOtherItems)
       if (it.product_id) used.set(it.product_id, (used.get(it.product_id) ?? 0) + Number(it.quantity));
-    return [...map.values()]
+    return sortProducts([...map.values()], catOrder)
       .map(({ _ht, ...l }) => ({
         ...l,
         pu: l.qty > 0 ? _ht / l.qty : 0, // PU HT moyen pondéré
         qty: Math.max(0, l.qty - (used.get(l.product_id) ?? 0)),
-      }))
-      .sort((a, b) => b.pu * b.qty - a.pu * a.qty);
-  }, [sales, finalOtherItems]);
+      }));
+  }, [sales, finalOtherItems, catOrder]);
 
   // capacité TTC des ventes réelles par taux
   const capByRate = useMemo(() => {

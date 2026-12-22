@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { byRank, loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { currentMonth, fmtMoney, fmtNum, fmtPct, monthLabel, monthRange, today } from "@/lib/format";
 import { fetchAll } from "@/lib/demandData";
 import { catKey, earnsCommission, rateMap } from "@/lib/commissions";
@@ -15,7 +16,7 @@ import Icon from "@/components/Icon";
 import Loading from "@/components/Loading";
 import { confirmDialog } from "@/components/Feedback";
 
-interface Prod { id: string; name: string; category: string | null; unit: string | null }
+interface Prod { id: string; name: string; category: string | null; unit: string | null; sort_order: number }
 interface SaleRow { product_id: string; sale_date: string; quantity: number; sale_price: number }
 
 const HISTORY_MONTHS = 15; // assez pour la saisonnalité M−12 (± 3 mois)
@@ -40,15 +41,16 @@ export default function PaiePage() {
   // Données indépendantes du mois / vendeur
   useEffect(() => {
     (async () => {
-      const [selRes, prod, rateRes] = await Promise.all([
+      const [selRes, prod, rateRes, catOrder] = await Promise.all([
         supabase.from("sellers").select("*").order("sort_order"),
-        fetchAll<Prod>((a, b) => supabase.from("products").select("id,name,category,unit").order("id").range(a, b)),
+        fetchAll<Prod>((a, b) => supabase.from("products").select("id,name,category,unit,sort_order").order("id").range(a, b)),
         supabase.from("commission_rates").select("category,rate"),
+        loadCategoryOrder(supabase),
       ]);
       const list = ((selRes.data as Seller[]) ?? []).filter((s) => s.active);
       setSellers(list);
       setSellerId((cur) => cur || list[0]?.id || "");
-      setProducts(Object.fromEntries(prod.map((p) => [p.id, p])));
+      setProducts(Object.fromEntries(sortProducts(prod, catOrder).map((p) => [p.id, p])));
       setRates((rateRes.data as CommissionRate[]) ?? []);
     })();
   }, [supabase]);
@@ -96,6 +98,7 @@ export default function PaiePage() {
   const lines = useMemo(() => {
     const rm = rateMap(rates);
     const eligible = !!seller && earnsCommission(seller);
+    const cmp = byRank(Object.keys(products));
     const map = new Map<string, { qty: number; ht: number }>();
     for (const s of sales) {
       const cur = map.get(s.product_id) ?? { qty: 0, ht: 0 };
@@ -120,7 +123,7 @@ export default function PaiePage() {
           commission: (v.ht * rate) / 100,
         };
       })
-      .sort((a, b) => a.category.localeCompare(b.category) || b.ht - a.ht);
+      .sort((a, b) => cmp(a.id, b.id));
   }, [sales, products, rates, seller]);
 
   const totalHt = lines.reduce((s, l) => s + l.ht, 0);

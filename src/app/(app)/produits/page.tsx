@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { CATEGORY_ORDER_KEY, categoriesOf, catKey, loadCategoryOrder, moveItem, renumber, sortProducts } from "@/lib/displayOrder";
 import { fmtNum, fmtPct } from "@/lib/format";
 import { parseProductsCsv, buildTemplateCsv, type ParsedProductRow } from "@/lib/productImport";
 import type { Product, Supplier } from "@/lib/types";
@@ -15,7 +16,9 @@ export default function ProduitsPage() {
   const { t, lang } = useI18n();
   const supabase = useMemo(() => createClient(), []);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [rawProducts, setProducts] = useState<Product[]>([]);
+  const [catOrder, setCatOrder] = useState<string[]>([]);
+  const [showCatOrder, setShowCatOrder] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -41,8 +44,12 @@ export default function ProduitsPage() {
 
   async function reload() {
     setLoading(true);
-    const { data } = await supabase.from("products").select("*").order("sort_order");
+    const [{ data }, order] = await Promise.all([
+      supabase.from("products").select("*").order("sort_order"),
+      loadCategoryOrder(supabase),
+    ]);
     setProducts((data as Product[]) ?? []);
+    setCatOrder(order);
     setLoading(false);
   }
   useEffect(() => {
@@ -50,11 +57,48 @@ export default function ProduitsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const categories = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of products) if (p.category) set.add(p.category);
-    return Array.from(set).sort((a, b) => a.localeCompare(b, lang === "ar" ? "ar" : "fr"));
-  }, [products, lang]);
+  // Ordre d'affichage : catégorie, puis position dans la catégorie
+  const products = useMemo(() => sortProducts(rawProducts, catOrder), [rawProducts, catOrder]);
+  const categories = useMemo(
+    () => Array.from(new Set(products.flatMap((p) => p.category || []))),
+    [products]
+  );
+  const orderedCategories = useMemo(() => categoriesOf(products), [products]);
+  const positions = useMemo(() => {
+    const count = new Map<string, number>();
+    return new Map(products.map((p) => {
+      const n = (count.get(catKey(p.category)) ?? 0) + 1;
+      count.set(catKey(p.category), n);
+      return [p.id, n];
+    }));
+  }, [products]);
+
+  async function moveProduct(p: Product, position: number) {
+    const list = products.filter((x) => catKey(x.category) === catKey(p.category));
+    const changes = renumber(moveItem(list, list.findIndex((x) => x.id === p.id), position - 1));
+    const next = new Map(changes.map((c) => [c.id, c.sort_order]));
+    setProducts((old) => old.map((x) => ({ ...x, sort_order: next.get(x.id) ?? x.sort_order })));
+    const results = await Promise.all(
+      changes.map((c) => supabase.from("products").update({ sort_order: c.sort_order }).eq("id", c.id))
+    );
+    const failed = results.find((r) => r.error);
+    if (failed) {
+      notify(failed.error!.message);
+      reload();
+    }
+  }
+
+  async function moveCategory(name: string, position: number) {
+    const order = moveItem(orderedCategories, orderedCategories.indexOf(name), position - 1);
+    setCatOrder(order);
+    const { error } = await supabase
+      .from("app_settings")
+      .upsert({ key: CATEGORY_ORDER_KEY, value: JSON.stringify(order) }, { onConflict: "key" });
+    if (error) {
+      notify(error.message);
+      reload();
+    }
+  }
 
   // Réinitialise la catégorie si elle n'existe plus pour le vendeur choisi
   useEffect(() => {
@@ -256,6 +300,13 @@ export default function ProduitsPage() {
             <Icon name="description" /> {t("cat_pdf")}
           </button>
           <button
+            onClick={() => setShowCatOrder((v) => !v)}
+            aria-expanded={showCatOrder}
+            className="btn btn-outline"
+          >
+            {t("category_order")}
+          </button>
+          <button
             onClick={downloadTemplate}
             className="btn btn-outline"
           >
@@ -275,6 +326,25 @@ export default function ProduitsPage() {
           </button>
         </div>
       </div>
+
+      {showCatOrder && (
+        <div className="card mb-4 p-4">
+          <h2 className="font-medium">{t("category_order")}</h2>
+          <p className="mb-3 text-xs text-muted">{t("display_order_hint")}</p>
+          {orderedCategories.length === 0 ? (
+            <p className="text-sm text-muted">{t("no_data")}</p>
+          ) : (
+            <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {orderedCategories.map((c, i) => (
+                <li key={c} className="flex items-center gap-2 text-sm">
+                  <PositionInput value={i + 1} label={`${t("display_order")} : ${c}`} onMove={(n) => moveCategory(c, n)} />
+                  <span dir="auto">{c}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
 
       {importMsg && (
         <p className="mb-4 rounded-lg bg-primary-container px-4 py-2 text-sm text-on-primary-container">{importMsg}</p>
@@ -412,6 +482,7 @@ export default function ProduitsPage() {
           <table className="w-full min-w-[1200px] text-sm xl:min-w-0 [&_tr>:first-child]:ps-3 [&_tr>:last-child]:pe-2">
             <thead>
               <tr className="border-b border-border text-muted">
+                <th className="px-1 py-2 2xl:px-3 text-start font-medium" title={t("display_order_hint")}>{t("display_order_short")}</th>
                 <th className="px-1 py-2 2xl:px-3 text-start font-medium">{t("photo")}</th>
                 <th className="px-1 py-2 2xl:px-3 text-start font-medium">{t("product")}</th>
                 <th className="px-1 py-2 2xl:px-3 text-start font-medium">{t("designation_fr")}</th>
@@ -430,6 +501,9 @@ export default function ProduitsPage() {
                 const margin = p.sale_price ? (p.sale_price - p.purchase_price) / p.sale_price : 0;
                 return (
                   <tr key={p.id}>
+                    <td className="px-1 py-2 2xl:px-3">
+                      <PositionInput value={positions.get(p.id) ?? 1} label={`${t("display_order")} : ${p.name}`} onMove={(n) => moveProduct(p, n)} />
+                    </td>
                     <td className="px-1 py-2 2xl:px-3">
                       <div className="flex items-center gap-1">
                         <button
@@ -491,7 +565,7 @@ export default function ProduitsPage() {
                 );
               })}
               {filtered.length === 0 && (
-                <tr><td colSpan={11} className="p-6 text-center text-muted">{t("no_data")}</td></tr>
+                <tr><td colSpan={12} className="p-6 text-center text-muted">{t("no_data")}</td></tr>
               )}
             </tbody>
           </table>
@@ -499,6 +573,26 @@ export default function ProduitsPage() {
       </div>
       <p className="mt-2 text-xs text-muted">{fmtNum(filtered.length, lang)} {t("nav_products")}</p>
     </div>
+  );
+}
+
+// La valeur n'est appliquée qu'à la sortie du champ (ou Entrée) ; `key` réaffiche la position réelle après un déplacement.
+function PositionInput({ value, label, onMove }: { value: number; label: string; onMove: (n: number) => void }) {
+  return (
+    <input
+      key={value}
+      type="number"
+      min={1}
+      aria-label={label}
+      defaultValue={value}
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+      onBlur={(e) => {
+        const n = parseInt(e.target.value, 10);
+        e.target.value = String(value);
+        if (n >= 1 && n !== value) onMove(n);
+      }}
+      className="w-12 rounded border border-border bg-transparent px-1 py-1 text-center focus:border-focus focus:outline-none"
+    />
   );
 }
 

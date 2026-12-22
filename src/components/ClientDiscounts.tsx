@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { byRank, loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { fmtNum } from "@/lib/format";
+import type { Product } from "@/lib/types";
 import Icon from "@/components/Icon";
 
 type Row = { product_id: string; amount: number };
@@ -20,11 +22,12 @@ export default function ClientDiscounts({ clientId, clientName, onClose }: { cli
 
   useEffect(() => {
     (async () => {
-      const [{ data: p }, { data: d }] = await Promise.all([
-        supabase.from("products").select("id,name").eq("active", true).order("sort_order"),
+      const [{ data: p }, { data: d }, catOrder] = await Promise.all([
+        supabase.from("products").select("id,name,category,sort_order").eq("active", true).order("sort_order"),
         supabase.from("client_product_discounts").select("product_id,amount").eq("client_id", clientId),
+        loadCategoryOrder(supabase),
       ]);
-      setProducts((p as { id: string; name: string }[]) ?? []);
+      setProducts(sortProducts((p as Pick<Product, "id" | "name" | "category" | "sort_order">[]) ?? [], catOrder));
       setRows((d as Row[]) ?? []);
     })();
   }, [supabase, clientId]);
@@ -45,6 +48,8 @@ export default function ClientDiscounts({ clientId, clientName, onClose }: { cli
     setRows((r) => r.filter((x) => x.product_id !== productId));
   }
 
+  const cmp = byRank(products.map((p) => p.id));
+  const sortedRows = [...rows].sort((a, b) => cmp(a.product_id, b.product_id));
   const name = (id: string) => products.find((p) => p.id === id)?.name ?? "—";
 
   return (
@@ -59,7 +64,7 @@ export default function ClientDiscounts({ clientId, clientName, onClose }: { cli
       ) : (
         <table className="mb-3 w-full text-sm">
           <tbody className="divide-y divide-border">
-            {rows.map((r) => (
+            {sortedRows.map((r) => (
               <tr key={r.product_id}>
                 <td className="py-1.5">{name(r.product_id)}</td>
                 <td className="py-1.5 text-end">{fmtNum(Number(r.amount), lang)} {t("currency")}</td>

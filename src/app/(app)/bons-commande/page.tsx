@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { fmtMoney, today } from "@/lib/format";
 import { useCompany, fillTemplate, DEFAULT_BC_SUBJECT, DEFAULT_BC_BODY } from "@/lib/settings";
 import { buildBcPdf, pdfToBase64, fetchLogoDataUrl } from "@/lib/bcPdf";
@@ -51,14 +52,15 @@ export default function BonsCommandePage() {
       supabase.from("purchase_orders").select("*").order("order_date", { ascending: false }),
       supabase.from("purchase_order_items").select("*").order("sort_order"),
       supabase.from("suppliers").select("*").order("sort_order"),
-      supabase.from("products").select("*").eq("active", true).order("name"),
+      supabase.from("products").select("*").eq("active", true).order("sort_order"),
+      loadCategoryOrder(supabase),
     ]);
   }
-  function applyAll([oRes, iRes, sRes, pRes]: Awaited<ReturnType<typeof queryAll>>) {
+  function applyAll([oRes, iRes, sRes, pRes, catOrder]: Awaited<ReturnType<typeof queryAll>>) {
     setOrders((oRes.data as PurchaseOrder[]) ?? []);
     setItems((iRes.data as PurchaseOrderItem[]) ?? []);
     setSuppliers((sRes.data as Supplier[]) ?? []);
-    setProducts((pRes.data as Product[]) ?? []);
+    setProducts(sortProducts((pRes.data as Product[]) ?? [], catOrder));
     setLoading(false);
   }
   async function loadAll() {

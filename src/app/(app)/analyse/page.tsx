@@ -16,6 +16,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { fetchAll } from "@/lib/demandData";
 import { useI18n } from "@/lib/i18n";
+import { loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { currentMonth, fmtMoney, fmtNum, fmtPct, monthLabel, monthRange, ttc } from "@/lib/format";
 import { SERIES, SELLER_HUES, STATUS, INK } from "@/lib/chartColors";
 import type { Product, Seller } from "@/lib/types";
@@ -59,7 +60,7 @@ export default function AnalysePage() {
     const end = monthRange(months[months.length - 1]).end;
     (async () => {
       // 6 mois de ventes dépassent la limite de 1000 lignes de Supabase → pagination
-      const [sellersRes, prods, salesRows] = await Promise.all([
+      const [sellersRes, prods, salesRows, catOrder] = await Promise.all([
         supabase.from("sellers").select("*").order("sort_order"),
         fetchAll<Product>((a, b) => supabase.from("products").select("*").order("id").range(a, b)),
         fetchAll<SaleRow>((a, b) =>
@@ -71,10 +72,11 @@ export default function AnalysePage() {
             .order("id")
             .range(a, b)
         ),
+        loadCategoryOrder(supabase),
       ]);
       setSellers((sellersRes.data as Seller[]) ?? []);
       const pmap: Record<string, Product> = {};
-      for (const p of prods) pmap[p.id] = p;
+      for (const p of sortProducts(prods, catOrder)) pmap[p.id] = p;
       setProducts(pmap);
       setSales(salesRows);
       setLoading(false);

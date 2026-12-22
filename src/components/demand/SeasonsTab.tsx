@@ -138,12 +138,7 @@ export default function SeasonsTab({ state, model, setState }: { state: DemandSt
         p,
         coefs: Object.fromEntries(SELLER_KINDS.map((k) => [k, model.productCoef(season.id, p.id, k)])) as Record<SellerKind, ResolvedCoef>,
       }))
-      .filter((r) => s || SELLER_KINDS.some((k) => r.coefs[k].evidence > 0 || r.coefs[k].source === "manual"))
-      .sort(
-        (a, b) =>
-          Math.max(...SELLER_KINDS.map((k) => Math.abs(b.coefs[k].value - 1))) -
-          Math.max(...SELLER_KINDS.map((k) => Math.abs(a.coefs[k].value - 1)))
-      );
+      .filter((r) => s || SELLER_KINDS.some((k) => r.coefs[k].evidence > 0 || r.coefs[k].source === "manual"));
   }, [selected, state.seasons, state.products, model, productSearch]);
 
   return (

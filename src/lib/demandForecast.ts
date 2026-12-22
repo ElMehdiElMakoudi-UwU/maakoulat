@@ -460,10 +460,10 @@ export class DemandModel {
     return q;
   }
 
-  /** Catégories ayant des données apprises ou des produits */
+  /** Catégories ayant des produits, dans l'ordre des produits reçus */
   categories(): string[] {
     const set = new Set<string>();
     for (const p of this.products) if (p.category) set.add(p.category);
-    return Array.from(set).sort((x, y) => x.localeCompare(y, "fr"));
+    return Array.from(set);
   }
 }

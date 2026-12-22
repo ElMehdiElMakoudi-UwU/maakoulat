@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { currentMonth, fmtMoney, fmtNum, monthLabel, monthRange } from "@/lib/format";
 import { useCompany } from "@/lib/settings";
 import { generateInvoices, invoiceTotals, type PoolLine } from "@/lib/ventilation";
@@ -18,8 +19,8 @@ interface SaleRow {
   quantity: number;
   sale_price: number;
   products:
-    | { name: string; name_fr: string | null; vat_rate: number; unit: string | null }
-    | { name: string; name_fr: string | null; vat_rate: number; unit: string | null }[]
+    | { name: string; name_fr: string | null; vat_rate: number; unit: string | null; category: string | null; sort_order: number }
+    | { name: string; name_fr: string | null; vat_rate: number; unit: string | null; category: string | null; sort_order: number }[]
     | null;
 }
 
@@ -40,6 +41,7 @@ export default function FacturesPage() {
 
   const [clients, setClients] = useState<Client[]>([]);
   const [sales, setSales] = useState<SaleRow[]>([]);
+  const [catOrder, setCatOrder] = useState<string[]>([]);
   const [encaissement, setEncaissement] = useState(0);
   const [targets, setTargets] = useState<{ client_id: string; target_ttc: number }[]>([]);
   const [ventRow, setVentRow] = useState(false);
@@ -60,20 +62,22 @@ export default function FacturesPage() {
   const load = useCallback(async () => {
     setLoading(true);
     const { start, end } = monthRange(month);
-    const [cliRes, salesRes, ventRes, tgtRes, invRes, setRes] = await Promise.all([
+    const [cliRes, salesRes, ventRes, tgtRes, invRes, setRes, catOrd] = await Promise.all([
       supabase.from("clients").select("*").order("sort_order"),
       supabase
         .from("sales")
-        .select("product_id, quantity, sale_price, products(name, name_fr, vat_rate, unit)")
+        .select("product_id, quantity, sale_price, products(name, name_fr, vat_rate, unit, category, sort_order)")
         .gte("sale_date", start)
         .lt("sale_date", end),
       supabase.from("monthly_ventilation").select("*").eq("month", month).maybeSingle(),
       supabase.from("ventilation_targets").select("*").eq("month", month),
       supabase.from("sales_invoices").select("*").eq("month", month).order("created_at"),
       supabase.from("app_settings").select("value").eq("key", "invoice_start_number").maybeSingle(),
+      loadCategoryOrder(supabase),
     ]);
 
     setClients((cliRes.data as Client[]) ?? []);
+    setCatOrder(catOrd);
     setSales((salesRes.data as SaleRow[]) ?? []);
     const vent = ventRes.data as { encaissement_total: number } | null;
     setVentRow(!!ventRes.data);
@@ -108,7 +112,7 @@ export default function FacturesPage() {
 
   // ---------- Pool ----------
   const pool = useMemo<PoolLine[]>(() => {
-    const map = new Map<string, PoolLine & { _ht: number }>();
+    const map = new Map<string, PoolLine & { _ht: number; category: string | null; sort_order: number }>();
     for (const s of sales) {
       const p = Array.isArray(s.products) ? s.products[0] : s.products;
       const qty = Number(s.quantity) || 0;
@@ -124,15 +128,16 @@ export default function FacturesPage() {
           pu: 0,
           qty: 0,
           _ht: 0,
+          category: p?.category ?? null,
+          sort_order: p?.sort_order ?? 0,
         };
       cur.qty += qty;
       cur._ht += qty * price;
       map.set(s.product_id, cur);
     }
-    return Array.from(map.values())
-      .map(({ _ht, ...l }) => ({ ...l, pu: l.qty ? _ht / l.qty : 0 }))
-      .sort((a, b) => b.pu * b.qty - a.pu * a.qty);
-  }, [sales]);
+    return sortProducts(Array.from(map.values()), catOrder)
+      .map(({ _ht, ...l }) => ({ ...l, pu: l.qty ? _ht / l.qty : 0 }));
+  }, [sales, catOrder]);
 
   const clientById = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
 

@@ -36,7 +36,7 @@ import CategoryAnalysis from "@/components/CategoryAnalysis";
 import Icon, { type IconName } from "@/components/Icon";
 import Loading from "@/components/Loading";
 
-type SortKey = "profit90" | "lastMonth" | "margin" | "trend" | "name";
+type SortKey = "order" | "profit90" | "lastMonth" | "margin" | "trend" | "name";
 
 const QUADRANTS: Quadrant[] = ["star", "traffic", "potential", "review", "dormant"];
 const QUADRANT_COLOR: Record<Quadrant, string> = {
@@ -197,7 +197,7 @@ export default function ProductAnalysisPage() {
         <ProductDetail a={analysis} supplier={suppliers[analysis.summary.product.supplier_id ?? ""]} floor={marginFloor}
           onBack={() => setSelected(null)} onOpen={setSelected} />
       ) : view === "categories" && categoryReport ? (
-        <CategoryAnalysis report={categoryReport} onOpenProduct={setSelected} />
+        <CategoryAnalysis report={categoryReport} products={base.summaries.map((s) => s.product)} onOpenProduct={setSelected} />
       ) : (
         <ProductList base={base} onOpen={setSelected} />
       )}
@@ -214,10 +214,10 @@ function ProductList({ base, onOpen }: { base: SalesBase; onOpen: (id: string) =
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [quadrant, setQuadrant] = useState<"all" | Quadrant>("all");
-  const [sort, setSort] = useState<SortKey>("profit90");
+  const [sort, setSort] = useState<SortKey>("order");
 
   const categories = useMemo(
-    () => [...new Set(base.summaries.map((s) => s.product.category).filter(Boolean) as string[])].sort(),
+    () => [...new Set(base.summaries.map((s) => s.product.category).filter(Boolean) as string[])],
     [base]
   );
   const counts = useMemo(() => {
@@ -235,6 +235,7 @@ function ProductList({ base, onOpen }: { base: SalesBase; onOpen: (id: string) =
         (!q || s.product.name.toLowerCase().includes(q) || (s.product.name_fr ?? "").toLowerCase().includes(q))
     );
     const by: Record<SortKey, (a: Summary, b: Summary) => number> = {
+      order: () => 0, // base.summaries est déjà dans l'ordre d'affichage
       profit90: (a, b) => b.profit90 - a.profit90,
       lastMonth: (a, b) => b.lastMonth.profit - a.lastMonth.profit,
       margin: (a, b) => b.marginRate - a.marginRate,
@@ -275,6 +276,7 @@ function ProductList({ base, onOpen }: { base: SalesBase; onOpen: (id: string) =
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="rounded-lg border border-border bg-surface px-2 py-2 text-sm">
+            <option value="order">{t("pa_sort_order")}</option>
             <option value="profit90">{t("pa_sort_profit90")}</option>
             <option value="lastMonth">{t("pa_sort_last_month")}</option>
             <option value="margin">{t("pa_sort_margin")}</option>

@@ -92,7 +92,7 @@ function fillClient(
     }
   }
 
-  const lines = [...byId.values()];
+  const lines = pool.flatMap((l) => byId.get(l.product_id) ?? []); // ordre d'affichage du pool
   return { lines, ttc: round2(lines.reduce((s, l) => s + lineTTC(l), 0)) };
 }
 

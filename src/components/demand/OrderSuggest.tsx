@@ -51,8 +51,7 @@ export default function OrderSuggest({
         const f = model.forecast(p.id, orderDate, to);
         const st = parseFloat(stock[p.id] ?? "") || 0;
         return { p, ...f, suggested: Math.max(0, Math.ceil(f.qty * (1 + margin) - st)) };
-      })
-      .sort((a, b) => b.qty - a.qty);
+      });
   }, [model, products, orderDate, to, stock, margin]);
 
   return (

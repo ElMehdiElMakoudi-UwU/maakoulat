@@ -6,6 +6,7 @@ import TripPrint from "@/components/TripPrint";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { fmtMoney, fmtNum, sellerSalePrice, today, ttc } from "@/lib/format";
 import type { Client, Product, Seller } from "@/lib/types";
 import {
@@ -88,18 +89,19 @@ export default function TourneesPage() {
 
   useEffect(() => {
     (async () => {
-      const [{ data: s }, { data: p }, { data: c }, { data: d }] = await Promise.all([
+      const [{ data: s }, { data: p }, { data: c }, { data: d }, catOrder] = await Promise.all([
         supabase.from("sellers").select("*").eq("active", true).order("sort_order"),
         supabase.from("products").select("*").order("sort_order"),
         supabase.from("clients").select("id,name").eq("active", true).order("name"),
         supabase.from("client_product_discounts").select("client_id,product_id,amount"),
+        loadCategoryOrder(supabase),
       ]);
       setClients((c as Pick<Client, "id" | "name">[]) ?? []);
       setDiscounts((d as { client_id: string; product_id: string; amount: number }[]) ?? []);
       const list = (s as DepotSeller[]) ?? [];
       setSellers(list);
       setSellerId((cur) => cur || list[0]?.id || "");
-      setProducts(((p as Product[]) ?? []).filter(isStockProduct));
+      setProducts(sortProducts((p as Product[]) ?? [], catOrder).filter(isStockProduct));
     })();
   }, [supabase]);
 

@@ -1,6 +1,8 @@
 // Commissions vendeurs : taux (%) par catégorie de produit, appliqué au CA HT.
 // Seuls les vendeurs « retail » en touchent (pas le Traiteur).
 
+import { catKey } from "./displayOrder";
+
 export interface CommissionRate {
   category: string;
   rate: number; // %
@@ -9,8 +11,7 @@ export interface CommissionRate {
 interface SellerLike { id: string; kind: string }
 interface SaleLike { seller_id: string; product_id: string; quantity: number; sale_price: number }
 
-/** Clé de comparaison d'une catégorie (insensible à la casse et aux espaces). */
-export const catKey = (c: string | null | undefined) => (c ?? "").trim().toLowerCase();
+export { catKey };
 
 export const earnsCommission = (s: { kind: string }) => s.kind === "retail";
 
