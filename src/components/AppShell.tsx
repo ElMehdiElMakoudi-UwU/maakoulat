@@ -157,7 +157,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </dialog>
 
         {/* Le tableau des produits a besoin de toute la largeur de l'écran */}
-        <main className={`mx-auto w-full flex-1 p-4 md:p-6 ${pathname === "/produits" ? "" : "max-w-6xl"}`}>{children}</main>
+        <main className={`mx-auto w-full flex-1 p-4 md:p-6 ${["/produits", "/tournees"].includes(pathname) ? "" : "max-w-6xl"}`}>{children}</main>
       </div>
       <Feedback />
     </div>
