@@ -1667,6 +1667,13 @@ export const DICT: Dict = {
   trip_is_closed: { fr: "Tournée clôturée : ventes enregistrées. Rouvrez-la pour la modifier.", ar: "الجولة مغلقة: المبيعات مسجلة. أعد فتحها للتعديل." },
   trip_missing_returns: { fr: "Certains produits n'ont pas de retour : ils seront comptés comme non vendus. Clôturer quand même ?", ar: "بعض المنتجات بدون مرجوع: ستعتبر غير مباعة. الإغلاق رغم ذلك؟" },
   trip_closed: { fr: "Tournée clôturée : ventes enregistrées.", ar: "تم إغلاق الجولة: المبيعات مسجلة." },
+  trip_sheet_out: { fr: "Fiche de sortie", ar: "ورقة الخروج" },
+  trip_sheet_calc: { fr: "Fiche de calcul", ar: "ورقة الحساب" },
+  trip_refill: { fr: "Complément dépôt", ar: "زيادة من المستودع" },
+  trip_value: { fr: "Valeur", ar: "القيمة" },
+  trip_stock_value: { fr: "Valeur du stock emporté", ar: "قيمة السلعة" },
+  trip_sign_seller: { fr: "Signature vendeur", ar: "توقيع البائع" },
+  trip_sign_manager: { fr: "Signature responsable", ar: "توقيع المسؤول" },
   trip_closed_depot: { fr: "Tournée clôturée : ventes et inventaire du dépôt enregistrés.", ar: "تم إغلاق الجولة: المبيعات وجرد المستودع مسجلة." },
 };
 
