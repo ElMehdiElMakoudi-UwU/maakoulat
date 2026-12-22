@@ -1669,6 +1669,7 @@ export const DICT: Dict = {
   trip_closed: { fr: "Tournée clôturée : ventes enregistrées.", ar: "تم إغلاق الجولة: المبيعات مسجلة." },
   trip_sheet_out: { fr: "Fiche de sortie", ar: "ورقة الخروج" },
   trip_sheet_calc: { fr: "Fiche de calcul", ar: "ورقة الحساب" },
+  trip_refill: { fr: "Complément dépôt", ar: "زيادة من المستودع" },
   trip_value: { fr: "Valeur", ar: "القيمة" },
   trip_stock_value: { fr: "Valeur du stock emporté", ar: "قيمة السلعة" },
   trip_sign_seller: { fr: "Signature vendeur", ar: "توقيع البائع" },
