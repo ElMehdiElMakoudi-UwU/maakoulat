@@ -10,7 +10,7 @@ import { loadCategoryOrder, sortProducts } from "@/lib/displayOrder";
 import { fmtMoney, fmtNum, sellerSalePrice, today, ttc } from "@/lib/format";
 import type { Client, Product, Seller } from "@/lib/types";
 import {
-  CASH_KINDS, balances, cashAmount, colSign, departure, sold,
+  CASH_KINDS, balances, cashAmount, colSign, departure, isReceivedCheckOnly, loadedVsReceived, sold,
   type SellerTrip, type TripCash, type TripCashKind, type TripColumn, type TripColumnKind, type TripLine,
 } from "@/lib/trips";
 import Icon from "@/components/Icon";
@@ -25,16 +25,21 @@ const priceTtc = (p: Product, s?: Seller) => ttc(sellerSalePrice(p, s?.kind ?? "
 
 /** Recalcule le CA et la caisse d'une tournée depuis la base (appelé aussi pour les tournées liées). */
 async function recomputeTotals(supabase: SupabaseClient, tripId: string) {
-  const [{ data: lines }, { data: cols }, { data: cash }] = await Promise.all([
+  const [{ data: lines }, { data: cols }, { data: cash }, { data: owner, error: ownerError }] = await Promise.all([
     supabase.from("seller_trip_lines").select("product_id,unit_price,in_car,returned").eq("trip_id", tripId),
     supabase.from("seller_trip_columns").select("*").or(`trip_id.eq.${tripId},target_trip_id.eq.${tripId}`),
     supabase.from("seller_trip_cash").select("kind,quantity,unit_amount,amount").eq("trip_id", tripId),
+    supabase.from("seller_trips").select("sellers(depot_manager)").eq("id", tripId).single(),
   ]);
+  if (ownerError) return { error: ownerError };
   const columns = (cols as TripColumn[]) ?? [];
   const { data: cells } = columns.length
     ? await supabase.from("seller_trip_cells").select("column_id,product_id,quantity").in("column_id", columns.map((c) => c.id))
     : { data: [] };
-  const sign = new Map(columns.map((c) => [c.id, colSign(c, tripId)]));
+  const depotManager = !!(owner as unknown as { sellers: { depot_manager: boolean } | null }).sellers?.depot_manager;
+  const withQty = new Set(((cells as { column_id: string; quantity: number }[]) ?? []).filter((c) => Number(c.quantity)).map((c) => c.column_id));
+  const checkOnly = isReceivedCheckOnly(columns, tripId, depotManager, (c) => withQty.has(c.id));
+  const sign = new Map(columns.map((c) => [c.id, colSign(c, tripId, checkOnly)]));
   const moves = new Map<string, number>();
   for (const c of (cells as { column_id: string; product_id: string; quantity: number }[]) ?? [])
     moves.set(c.product_id, (moves.get(c.product_id) ?? 0) + (sign.get(c.column_id) ?? 0) * Number(c.quantity));
@@ -254,14 +259,25 @@ export default function TourneesPage() {
     return products.filter((p) => p.active || used.has(p.id));
   }, [products, inCar, ret, cells]);
 
+  const checkOnly = useMemo(
+    () => isReceivedCheckOnly(columns, tripId, !!seller?.depot_manager, (c) => Object.values(cells[c.id] ?? {}).some((v) => num(v) !== 0)),
+    [columns, cells, tripId, seller]);
+
   const rows = useMemo(() => shown.map((p) => {
-    const dep = departure(num(inCar[p.id]), columns.map((c) => ({ sign: colSign(c, tripId), qty: num(cells[c.id]?.[p.id]) })));
+    const dep = departure(num(inCar[p.id]), columns.map((c) => ({ sign: colSign(c, tripId, checkOnly), qty: num(cells[c.id]?.[p.id]) })));
     const back = ret[p.id] === undefined || ret[p.id] === "" ? null : num(ret[p.id]);
     const v = sold(dep, back);
     const price = readOnly && prices[p.id] !== undefined ? prices[p.id] : priceTtc(p, seller);
     const filled = !!(inCar[p.id] || back !== null || columns.some((c) => cells[c.id]?.[p.id]));
     return { p, dep, back, sold: v, price, total: (v ?? 0) * price, filled };
-  }), [shown, inCar, ret, columns, cells, tripId, readOnly, prices, seller]);
+  }), [shown, inCar, ret, columns, cells, tripId, checkOnly, readOnly, prices, seller]);
+
+  // Contrôle : chargement saisi ici contre quantités déduites sur la fiche de l'autre vendeur
+  const received = columns.filter((c) => c.trip_id !== tripId);
+  const gaps = useMemo(() => new Map(checkOnly
+    ? shown.map((p) => ({ p, ...loadedVsReceived(columns, tripId, (c) => num(cells[c.id]?.[p.id])) }))
+      .filter((g) => g.loaded !== g.received).map((g) => [g.p.id, g] as const)
+    : []), [checkOnly, shown, columns, cells, tripId]);
 
   const salesTotal = rows.reduce((s, r) => s + r.total, 0);
   const cashTotal = cash.reduce((s, c) => s + cashAmount(c), 0);
@@ -305,11 +321,13 @@ export default function TourneesPage() {
       trip_id: trip.id, product_id: r.p.id, unit_price: Math.round(r.price * 100) / 100,
       in_car: num(inCar[r.p.id]), returned: r.back,
     }));
-    const cellRows = columns.flatMap((c) => Object.entries(cells[c.id] ?? {})
+    // Une colonne de contrôle appartient à la fiche de l'autre vendeur : ne pas la réécrire d'ici
+    const editable = columns.filter((c) => c.trip_id === trip.id || !checkOnly);
+    const cellRows = editable.flatMap((c) => Object.entries(cells[c.id] ?? {})
       .filter(([, v]) => num(v) !== 0).map(([product_id, v]) => ({ column_id: c.id, product_id, quantity: num(v) })));
     let error = (await supabase.from("seller_trip_lines").delete().eq("trip_id", trip.id)).error;
     if (!error && lines.length) error = (await supabase.from("seller_trip_lines").insert(lines)).error;
-    if (!error && columns.length) error = (await supabase.from("seller_trip_cells").delete().in("column_id", columns.map((c) => c.id))).error;
+    if (!error && editable.length) error = (await supabase.from("seller_trip_cells").delete().in("column_id", editable.map((c) => c.id))).error;
     if (!error && cellRows.length) error = (await supabase.from("seller_trip_cells").insert(cellRows)).error;
     if (!error) error = (await supabase.from("seller_trips").update({ credit_adjust: num(adjust) }).eq("id", trip.id)).error;
     if (!error) {
@@ -374,14 +392,16 @@ export default function TourneesPage() {
     window.print();
   }
 
+  const printColumns = columns.filter((c) => colSign(c, tripId, checkOnly) !== 0); // pas les colonnes de contrôle
+
   return (
     <>
     {trip && (
       <TripPrint mode={printMode} seller={seller?.name ?? ""} date={trip.trip_date}
-        columns={columns.map((c) => ({ label: c.label, sign: colSign(c, tripId) }))}
+        columns={printColumns.map((c) => ({ label: c.label, sign: colSign(c, tripId, checkOnly) }))}
         rows={rows.map((r) => ({
           id: r.p.id, name: r.p.name, category: r.p.category || "—", price: r.price, inCar: num(inCar[r.p.id]),
-          moves: columns.map((c) => colSign(c, tripId) * num(cells[c.id]?.[r.p.id])),
+          moves: printColumns.map((c) => colSign(c, tripId, checkOnly) * num(cells[c.id]?.[r.p.id])),
           dep: r.dep, back: r.back, sold: r.sold, total: r.total,
         }))}
         cash={cash} salesTotal={salesTotal} previousCredit={previousCredit} remaining={remaining} />
@@ -509,6 +529,33 @@ export default function TourneesPage() {
             </div>
           )}
 
+          {/* Contrôle du chargement avec la fiche de l'autre vendeur */}
+          {checkOnly && received.length === 0 && (
+            <p className="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger"><Icon name="warning" /> {t("trip_check_missing")}</p>
+          )}
+          {checkOnly && received.length > 0 && gaps.size === 0 && (
+            <p className="mb-3 rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
+              <Icon name="check" /> {t("trip_check_ok").replace("{col}", received.map((c) => c.label).join(", "))}
+            </p>
+          )}
+          {checkOnly && received.length > 0 && gaps.size > 0 && (
+            <div className="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+              <p className="font-medium">
+                <Icon name="warning" /> {t("trip_check_gaps").replace("{n}", String(gaps.size)).replace("{col}", received.map((c) => c.label).join(", "))}
+              </p>
+              <ul className="mt-1 list-disc ps-6">
+                {[...gaps.values()].map((g) => (
+                  <li key={g.p.id}>
+                    <bdi>{g.p.name}</bdi> : {t("trip_check_line").replace("{a}", fmtNum(g.loaded, lang)).replace("{b}", fmtNum(g.received, lang))}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!checkOnly && !seller?.depot_manager && received.length > 0 && (
+            <p className="mb-3 rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">{t("trip_check_fallback")}</p>
+          )}
+
           {/* Grille produits */}
           <div className="card max-h-[calc(100dvh-11rem)] overflow-auto">
             <table className="w-full text-sm">
@@ -518,10 +565,10 @@ export default function TourneesPage() {
                   <th className="px-2 py-2">{t("trip_price")}</th>
                   <th className="px-2 py-2">{t("trip_in_car")}</th>
                   {columns.map((c) => {
-                    const sign = colSign(c, tripId);
+                    const sign = colSign(c, tripId, checkOnly);
                     return (
-                      <th key={c.id} className={`px-2 py-2 ${sign < 0 ? "text-danger" : "text-success"}`}>
-                        {sign < 0 ? "−" : "+"} {c.label}
+                      <th key={c.id} className={`px-2 py-2 ${sign < 0 ? "text-danger" : sign > 0 ? "text-success" : ""}`}>
+                        {sign < 0 ? "−" : sign > 0 ? "+" : `${t("trip_check_col")} :`} {c.label}
                         {!readOnly && c.trip_id === tripId && (
                           <button onClick={() => removeColumn(c)} className="ms-1 text-muted hover:text-danger" aria-label={t("delete")}>×</button>
                         )}
@@ -546,8 +593,8 @@ export default function TourneesPage() {
                             onChange={(e) => edit(setInCar, r.p.id, e.target.value)} className={inputCls} />
                         </td>
                         {columns.map((c) => (
-                          <td key={c.id} className="px-1 py-1 text-center">
-                            <input type="number" inputMode="decimal" disabled={readOnly} value={cells[c.id]?.[r.p.id] ?? ""}
+                          <td key={c.id} className={`px-1 py-1 text-center ${gaps.has(r.p.id) && c.trip_id !== tripId ? "bg-danger/10 text-danger" : ""}`}>
+                            <input type="number" inputMode="decimal" disabled={readOnly || (checkOnly && c.trip_id !== tripId)} value={cells[c.id]?.[r.p.id] ?? ""}
                               onChange={(e) => { const v = e.target.value; edit((fn) => setCells((g) => ({ ...g, [c.id]: fn(g[c.id] ?? {}) })), r.p.id, v); }}
                               className={inputCls} />
                           </td>

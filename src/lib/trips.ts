@@ -41,10 +41,36 @@ export interface TripCash {
 
 export const CASH_KINDS: TripCashKind[] = ["expense", "discount", "deposit", "cash"];
 
-/** Signe d'une colonne vue depuis la tournée `tripId` : entrée +1, sortie -1. */
-export function colSign(c: Pick<TripColumn, "trip_id" | "kind" | "target_trip_id">, tripId: string): number {
+type ColumnRef = Pick<TripColumn, "trip_id" | "kind" | "target_trip_id">;
+
+/**
+ * Signe d'une colonne vue depuis la tournée `tripId` : entrée +1, sortie -1,
+ * 0 pour une colonne reçue d'un autre vendeur qui ne sert que de contrôle.
+ */
+export function colSign(c: ColumnRef, tripId: string, receivedIsCheck: boolean): number {
   if (c.trip_id === tripId) return c.kind === "in" ? 1 : -1;
-  return c.target_trip_id === tripId ? 1 : 0; // reçu d'un autre vendeur
+  return c.target_trip_id === tripId && !receivedIsCheck ? 1 : 0;
+}
+
+/**
+ * Le chargement saisi à la main sur la fiche du vendeur est la même marchandise que
+ * ce que la fiche de Hamza lui remet : dès qu'il est saisi, lui seul compte.
+ * Sans saisie, les quantités reçues comptent encore (anciennes tournées).
+ * Le responsable du dépôt n'est pas concerné : ses entrées sont des commandes fournisseurs.
+ */
+export function isReceivedCheckOnly<C extends ColumnRef>(
+  columns: C[], tripId: string, depotManager: boolean, hasQty: (c: C) => boolean,
+): boolean {
+  return !depotManager && columns.some((c) => c.trip_id === tripId && c.kind === "in" && hasQty(c));
+}
+
+/** Chargement saisi et quantité remise par l'autre vendeur, pour un produit. */
+export function loadedVsReceived<C extends ColumnRef>(columns: C[], tripId: string, qty: (c: C) => number) {
+  const sum = (cs: C[]) => Math.round(cs.reduce((s, c) => s + qty(c), 0) * 1000) / 1000;
+  return {
+    loaded: sum(columns.filter((c) => c.trip_id === tripId && c.kind === "in")),
+    received: sum(columns.filter((c) => c.trip_id !== tripId && c.target_trip_id === tripId)),
+  };
 }
 
 /** Stock départ = voiture + Σ (signe × quantité de chaque colonne). */
