@@ -1829,6 +1829,15 @@ export const DICT: Dict = {
   rep_goals_rule: { fr: "Seule la prime du plus haut objectif atteint est payée.", ar: "تؤدى فقط مكافأة أعلى هدف محقق." },
   rep_goal: { fr: "Objectif", ar: "الهدف" },
   rep_goal_reached: { fr: "atteint", ar: "محقق" },
+  rep_trips: { fr: "Tournées", ar: "الجولات" },
+  rep_trips_missing: { fr: "Vos tournées ne sont pas encore disponibles. Synchronisez ou demandez à votre responsable.", ar: "جولاتك غير متوفرة بعد. قم بالمزامنة أو اسأل المسؤول." },
+  rep_trips_none: { fr: "Aucune tournée pour l'instant.", ar: "لا توجد جولة حتى الآن." },
+  rep_trips_recent: { fr: "Vos 15 dernières tournées.", ar: "آخر 15 جولة لك." },
+  rep_trip_of: { fr: "Tournée du {date}", ar: "جولة {date}" },
+  rep_trip_open: { fr: "En cours", ar: "جارية" },
+  rep_trip_closed: { fr: "Clôturée", ar: "مغلقة" },
+  rep_trip_empty: { fr: "Aucun produit sur cette fiche.", ar: "لا يوجد أي منتج في هذه الورقة." },
+  rep_trip_draft: { fr: "Tournée en cours : les chiffres peuvent encore changer.", ar: "الجولة جارية: الأرقام قابلة للتغيير." },
 };
 
 interface I18nCtx {
