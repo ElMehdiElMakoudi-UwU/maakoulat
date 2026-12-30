@@ -47,6 +47,8 @@ export interface RepSnapshot {
   discounts: { client_id: string; product_id: string; amount: number }[];
   clients: RepClient[];
   moves: RepMove[];
+  // Absent tant que la dernière version de migration_vendeurs.sql n'a pas été exécutée.
+  performance?: { month: string; ca: number; last_date: string | null; tiers: { threshold: number; bonus: number }[] };
 }
 
 export type RepOp = { id: string; client_id: string; made_at: string; error?: string } & (

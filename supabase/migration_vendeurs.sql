@@ -141,6 +141,7 @@ declare
   v_at timestamptz;
   v_total numeric;
   v_new boolean;
+  v_month date := date_trunc('month', now() at time zone 'Africa/Casablanca')::date;
 begin
   select * into me from sellers where id = my_seller_id();
   if me.id is null then raise exception 'not_a_rep'; end if;
@@ -215,6 +216,12 @@ begin
     'results', res,
     'seller', jsonb_build_object('id', me.id, 'name', me.name),
     'category_order', (select value from app_settings where key = 'category_order'),
+    -- Mêmes chiffres que la page Paie : CA HT des ventes officielles et paliers du mois.
+    'performance', (select jsonb_build_object(
+        'month', to_char(v_month, 'YYYY-MM'), 'ca', coalesce(sum(s.quantity * s.sale_price), 0), 'last_date', max(s.sale_date),
+        'tiers', (select coalesce(jsonb_agg(jsonb_build_object('threshold', b.threshold, 'bonus', b.bonus) order by b.threshold), '[]')
+          from seller_bonus_tiers b where b.seller_id = me.id and b.month = to_char(v_month, 'YYYY-MM')))
+      from sales s where s.seller_id = me.id and s.sale_date >= v_month and s.sale_date < v_month + interval '1 month'),
     'products', (select coalesce(jsonb_agg(jsonb_build_object(
         'id', p.id, 'name', p.name, 'name_fr', p.name_fr, 'category', p.category, 'unit', p.unit,
         'sort_order', p.sort_order, 'price', round(seller_price_ttc(p, me.kind), 2))), '[]')

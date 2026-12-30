@@ -26,6 +26,7 @@ alter default privileges in schema public grant all on tables to anon, authentic
 \ir ../migration_settings.sql
 \ir ../migration_traiteur_price.sql
 \ir ../migration_trips.sql
+\ir ../migration_bonuses.sql
 \ir ../migration_client_discounts.sql
 \ir ../migration_product_image.sql
 
@@ -40,6 +41,13 @@ insert into clients (id, name, seller_id) values
   ('30000000-0000-0000-0000-000000000001', 'Client Hamza', '10000000-0000-0000-0000-000000000001'),
   ('30000000-0000-0000-0000-000000000002', 'Client Mohammed', '10000000-0000-0000-0000-000000000002');
 insert into client_product_discounts values ('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 5);
+insert into sales (product_id, seller_id, sale_date, quantity, sale_price)
+  select '20000000-0000-0000-0000-000000000001', s.id, d.day, d.q, 10 from sellers s,
+    (values (date_trunc('month', now() at time zone 'Africa/Casablanca')::date, 30), ((date_trunc('month', now() at time zone 'Africa/Casablanca') - interval '1 day')::date, 500)) d(day, q)
+  where s.name = 'Hamza';
+insert into sales (product_id, seller_id, sale_date, quantity, sale_price) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', date_trunc('month', now() at time zone 'Africa/Casablanca'), 900, 10);
+insert into seller_bonus_tiers (month, seller_id, threshold, bonus) select to_char(now() at time zone 'Africa/Casablanca', 'YYYY-MM'), id, t, t from sellers, unnest(array[400, 250]) t where name = 'Hamza';
+insert into seller_bonus_tiers (month, seller_id, threshold, bonus) select to_char(now() at time zone 'Africa/Casablanca', 'YYYY-MM'), id, 999, 999 from sellers where name = 'Mohammed';
 insert into app_secrets (key, value) values ('gmail_app_password', 'secret');
 -- Relancer les migrations ne doit rouvrir aucun accès ni rendre un vendeur propriétaire
 \ir ../schema.sql
@@ -92,6 +100,8 @@ begin
   r := rep_sync();
   assert jsonb_array_length(r->'clients') = 1 and r->'clients'->0->>'name' = 'Client Hamza', 'ses clients seulement';
   assert (r->'products'->0->>'price')::numeric = 12, 'prix TTC';
+  assert (r->'performance'->>'ca')::numeric = 300, 'CA du mois, du vendeur seul';
+  assert r->'performance'->'tiers' = '[{"threshold":250,"bonus":250},{"threshold":400,"bonus":400}]', 'ses paliers du mois';
   assert r::text not like '%purchase%', 'jamais le prix d''achat';
 
   ops := '[
@@ -119,7 +129,7 @@ do $$ begin
   assert (select not price_gap from client_sales where id = '40000000-0000-0000-0000-000000000002'), 'prix remisé conforme';
   assert (select price_gap from client_sales where id = '40000000-0000-0000-0000-000000000009'), 'prix modifié signalé';
   assert (select max(made_at) <= now() from client_payments), 'jamais dans le futur';
-  assert (select sheet = 0 and entered = 11 from rep_gap('10000000-0000-0000-0000-000000000001', current_date - 1, current_date + 1)), 'écart';
+  assert (select sheet - coalesce((select sum(quantity) from sales where seller_id = '10000000-0000-0000-0000-000000000001' and sale_date >= current_date - 1), 0) = 0 and entered = 11 from rep_gap('10000000-0000-0000-0000-000000000001', current_date - 1, current_date + 1)), 'écart';
   update client_sales set cancelled_at = now() where id = '40000000-0000-0000-0000-000000000002';
   assert (select balance = 70 from client_balances where client_id = '30000000-0000-0000-0000-000000000001'), 'annulation';
   update sellers set active = false where name = 'Hamza';

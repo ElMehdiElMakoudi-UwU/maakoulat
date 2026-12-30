@@ -1815,6 +1815,20 @@ export const DICT: Dict = {
   ci_include: { fr: "Importer", ar: "استيراد" },
   ci_all: { fr: "Tout sélectionner", ar: "تحديد الكل" },
   ci_done: { fr: "clients importés.", ar: "زبناء مستوردون." },
+
+  // Objectifs du vendeur
+  rep_goals: { fr: "Objectifs", ar: "الأهداف" },
+  rep_goals_missing: { fr: "Vos chiffres ne sont pas encore disponibles. Synchronisez ou demandez à votre responsable.", ar: "أرقامك غير متوفرة بعد. قم بالمزامنة أو اسأل المسؤول." },
+  rep_ca: { fr: "Mon CA (HT)", ar: "رقم معاملاتي (دون ضريبة)" },
+  rep_ca_until: { fr: "Compté jusqu'au {date}, d'après les tournées clôturées.", ar: "محسوب إلى غاية {date} حسب الجولات المغلقة." },
+  rep_ca_none: { fr: "Aucune tournée clôturée ce mois-ci pour l'instant.", ar: "لا توجد جولة مغلقة هذا الشهر حتى الآن." },
+  rep_bonus: { fr: "Prime atteinte", ar: "المكافأة المحققة" },
+  rep_next_goal: { fr: "Encore {amount} de CA pour une prime de {bonus}", ar: "باقي {amount} من رقم المعاملات لمكافأة {bonus}" },
+  rep_top_goal: { fr: "Vous avez atteint l'objectif le plus haut du mois.", ar: "لقد حققت أعلى هدف لهذا الشهر." },
+  rep_no_goals: { fr: "Vos objectifs de ce mois ne sont pas encore fixés.", ar: "لم تحدد أهدافك لهذا الشهر بعد." },
+  rep_goals_rule: { fr: "Seule la prime du plus haut objectif atteint est payée.", ar: "تؤدى فقط مكافأة أعلى هدف محقق." },
+  rep_goal: { fr: "Objectif", ar: "الهدف" },
+  rep_goal_reached: { fr: "atteint", ar: "محقق" },
 };
 
 interface I18nCtx {
