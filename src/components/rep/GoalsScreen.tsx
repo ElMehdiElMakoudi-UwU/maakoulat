@@ -39,7 +39,7 @@ export default function GoalsScreen({ perf }: { perf: RepSnapshot["performance"]
             <span className="text-muted">{t("rep_bonus")}</span>
             <span className="text-2xl font-medium">{fmtMoney(bonus, lang)}</span>
           </div>
-          <ul className="card divide-y divide-border">
+          <ul className="card divide-y divide-border overflow-hidden">
             {perf.tiers.map((x) => {
               const ok = perf.ca >= x.threshold;
               return (
