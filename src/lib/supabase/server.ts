@@ -25,3 +25,13 @@ export async function createClient() {
     }
   );
 }
+
+/** Client Supabase si la personne connectée a l'accès complet, sinon null (routes /api). */
+export async function createOwnerClient() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data: role, error } = await supabase.rpc("my_role");
+  // PGRST202 : migration_vendeurs.sql pas encore exécutée, tout compte est propriétaire.
+  return role === "owner" || error?.code === "PGRST202" ? supabase : null;
+}

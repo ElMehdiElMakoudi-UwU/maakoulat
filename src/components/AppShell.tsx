@@ -27,6 +27,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/tournees", key: "nav_trips" },
       { href: "/journal", key: "nav_history" },
       { href: "/clients", key: "nav_clients" },
+      { href: "/vendeurs", key: "nav_reps" },
     ],
   },
   {

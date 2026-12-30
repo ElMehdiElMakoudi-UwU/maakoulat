@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDocumentProxy } from "unpdf";
-import { createClient } from "@/lib/supabase/server";
+import { createOwnerClient } from "@/lib/supabase/server";
 import { parseStatement, type Page, type Tok } from "@/lib/bankStatement";
 
 // pdfjs (via unpdf) : runtime Node.js.
@@ -48,11 +48,7 @@ function pagesFromPdfItems(itemsByPage: PdfItem[][]): Page[] {
 }
 
 export async function POST(req: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await createOwnerClient())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   let bytes: Uint8Array;
   let filename = "releve.pdf";

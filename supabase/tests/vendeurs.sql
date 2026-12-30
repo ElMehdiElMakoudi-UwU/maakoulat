@@ -1,0 +1,129 @@
+-- Contrôle des accès de migration_vendeurs.sql, sur une base PostgreSQL locale jetable :
+--   createdb maakoulat_test && psql -v ON_ERROR_STOP=1 -d maakoulat_test -f supabase/tests/vendeurs.sql
+-- Ne jamais lancer sur la base de production.
+\set QUIET on
+set client_min_messages = warning;
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
+end $$;
+-- Ce que Supabase fournit d'office
+create schema auth;
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, created_at timestamptz default now());
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+create schema storage;
+create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id uuid default gen_random_uuid(), bucket_id text, name text);
+alter table storage.objects enable row level security;
+grant usage on schema auth, storage, public to anon, authenticated;
+grant all on storage.objects to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+
+\ir ../schema.sql
+\ir ../migration_finance.sql
+\ir ../migration_products.sql
+\ir ../migration_clients.sql
+\ir ../migration_settings.sql
+\ir ../migration_traiteur_price.sql
+\ir ../migration_trips.sql
+\ir ../migration_client_discounts.sql
+\ir ../migration_product_image.sql
+
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'owner@test');
+\ir ../migration_vendeurs.sql
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-00000000000b', 'hamza@test'), ('00000000-0000-0000-0000-00000000000c', 'mohammed@test'),
+  ('00000000-0000-0000-0000-00000000000d', 'inconnu@test');
+insert into sellers (id, name) values ('10000000-0000-0000-0000-000000000001', 'Hamza'), ('10000000-0000-0000-0000-000000000002', 'Mohammed');
+insert into products (id, name, purchase_price, sale_price, vat_rate) values ('20000000-0000-0000-0000-000000000001', 'Tortilla', 7, 10, 20);
+insert into clients (id, name, seller_id) values
+  ('30000000-0000-0000-0000-000000000001', 'Client Hamza', '10000000-0000-0000-0000-000000000001'),
+  ('30000000-0000-0000-0000-000000000002', 'Client Mohammed', '10000000-0000-0000-0000-000000000002');
+insert into client_product_discounts values ('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 5);
+insert into app_secrets (key, value) values ('gmail_app_password', 'secret');
+-- Relancer les migrations ne doit rouvrir aucun accès ni rendre un vendeur propriétaire
+\ir ../schema.sql
+\ir ../migration_clients.sql
+\ir ../migration_vendeurs.sql
+
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-00000000000a';
+select set_account_access('00000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-000000000001');
+select set_account_access('00000000-0000-0000-0000-00000000000c', '10000000-0000-0000-0000-000000000002');
+do $$ begin
+  assert my_role() = 'owner' and (select count(*) from clients) = 2, 'le propriétaire voit tout';
+  assert (select count(*) from list_accounts()) = 4, 'liste des comptes';
+  begin perform set_account_access(auth.uid(), 'none'); assert false, 'se retirer soi-même';
+  exception when raise_exception then assert sqlerrm = 'own_account'; end;
+end $$;
+
+-- Aucune table lisible ni modifiable en direct par un vendeur, un inconnu ou un visiteur
+create function pg_temp.assert_no_access() returns void language plpgsql as $$
+declare t text; n int;
+begin
+  for t in select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'v') loop
+    execute format('select count(*) from public.%I', t) into n;
+    assert n = 0, format('%s lit %s', current_setting('test.uid'), t);
+  end loop;
+  update clients set name = 'x'; get diagnostics n = row_count; assert n = 0;
+  delete from clients; get diagnostics n = row_count; assert n = 0;
+  begin insert into clients (name) values ('x'); assert false, 'insertion directe'; exception when insufficient_privilege then null; end;
+  begin insert into app_owners values (auth.uid()); assert false, 'devenir propriétaire'; exception when insufficient_privilege then null; end;
+  begin insert into storage.objects (bucket_id) values ('product-images'); assert false, 'photo'; exception when insufficient_privilege then null; end;
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000b'; select pg_temp.assert_no_access();
+set test.uid = '00000000-0000-0000-0000-00000000000d'; select pg_temp.assert_no_access();
+do $$ begin
+  assert my_role() = 'none';
+  begin perform rep_sync(); assert false; exception when raise_exception then assert sqlerrm = 'not_a_rep'; end;
+end $$;
+set role anon; set test.uid = ''; select pg_temp.assert_no_access(); set role authenticated;
+
+set test.uid = '00000000-0000-0000-0000-00000000000b';
+do $$
+declare
+  r jsonb; ops jsonb; ok text;
+begin
+  assert my_role() = 'rep';
+  begin perform get_app_secret('gmail_app_password'); assert false; exception when raise_exception then assert sqlerrm = 'unauthorized'; end;
+  begin perform set_account_access(auth.uid(), 'owner'); assert false; exception when raise_exception then assert sqlerrm = 'unauthorized'; end;
+  begin perform list_accounts(); assert false; exception when raise_exception then assert sqlerrm = 'unauthorized'; end;
+
+  r := rep_sync();
+  assert jsonb_array_length(r->'clients') = 1 and r->'clients'->0->>'name' = 'Client Hamza', 'ses clients seulement';
+  assert (r->'products'->0->>'price')::numeric = 12, 'prix TTC';
+  assert r::text not like '%purchase%', 'jamais le prix d''achat';
+
+  ops := '[
+    {"type":"opening","id":"40000000-0000-0000-0000-000000000001","client_id":"30000000-0000-0000-0000-000000000001","amount":100},
+    {"type":"sale","id":"40000000-0000-0000-0000-000000000002","client_id":"30000000-0000-0000-0000-000000000001","paid":20,
+     "lines":[{"product_id":"20000000-0000-0000-0000-000000000001","quantity":10,"unit_price":7}]},
+    {"type":"payment","id":"40000000-0000-0000-0000-000000000003","client_id":"30000000-0000-0000-0000-000000000001","amount":30,"made_at":"2999-01-01T00:00:00Z"},
+    {"type":"payment","id":"40000000-0000-0000-0000-000000000004","client_id":"30000000-0000-0000-0000-000000000002","amount":30},
+    {"type":"client","id":"40000000-0000-0000-0000-000000000005","client_id":"30000000-0000-0000-0000-000000000003","name":"Nouveau"},
+    {"type":"client","id":"40000000-0000-0000-0000-000000000006","client_id":"30000000-0000-0000-0000-000000000002","name":"Vol"},
+    {"type":"payment","id":"40000000-0000-0000-0000-000000000007","client_id":"30000000-0000-0000-0000-000000000001","amount":-5},
+    {"type":"opening","id":"40000000-0000-0000-0000-000000000008","client_id":"30000000-0000-0000-0000-000000000001","amount":0},
+    {"type":"sale","id":"40000000-0000-0000-0000-000000000009","client_id":"30000000-0000-0000-0000-000000000003","paid":1,
+     "lines":[{"product_id":"20000000-0000-0000-0000-000000000001","quantity":1,"unit_price":1}]}]';
+  r := rep_sync(ops);
+  select string_agg(case when (x->>'ok')::boolean then '1' else '0' end, '') into ok from jsonb_array_elements(r->'results') x;
+  assert ok = '111010011', 'résultats : ' || ok;
+  r := rep_sync(ops); -- renvoi après coupure : rien en double
+  assert (select (c->>'balance')::numeric from jsonb_array_elements(r->'clients') c where c->>'name' = 'Client Hamza') = 100 + 70 - 20 - 30, 'solde';
+  assert jsonb_array_length(r->'moves') = 3, 'mouvements';
+end $$;
+
+set test.uid = '00000000-0000-0000-0000-00000000000a';
+do $$ begin
+  assert (select not price_gap from client_sales where id = '40000000-0000-0000-0000-000000000002'), 'prix remisé conforme';
+  assert (select price_gap from client_sales where id = '40000000-0000-0000-0000-000000000009'), 'prix modifié signalé';
+  assert (select max(made_at) <= now() from client_payments), 'jamais dans le futur';
+  assert (select sheet = 0 and entered = 11 from rep_gap('10000000-0000-0000-0000-000000000001', current_date - 1, current_date + 1)), 'écart';
+  update client_sales set cancelled_at = now() where id = '40000000-0000-0000-0000-000000000002';
+  assert (select balance = 70 from client_balances where client_id = '30000000-0000-0000-0000-000000000001'), 'annulation';
+  update sellers set active = false where name = 'Hamza';
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000b';
+do $$ begin assert my_role() = 'none', 'vendeur désactivé'; end $$;
+\echo OK

@@ -17,7 +17,7 @@ Web app bilingue (FR / AR) pour le suivi de l'entreprise : **saisie rapide des v
 
 ## 2. Créer votre compte utilisateur
 
-Menu **Authentication → Users → Add user → Create new user**. Mettez votre e-mail + un mot de passe. (C'est ce compte qui servira à se connecter à l'app.) Répétez pour vos vendeurs si besoin.
+Menu **Authentication → Users → Add user → Create new user**. Mettez votre e-mail + un mot de passe. (C'est ce compte qui servira à se connecter à l'app.) Pour les vendeurs, voir « Espace vendeur » plus bas : ne créez leurs comptes qu'après avoir exécuté `migration_vendeurs.sql`.
 
 > Optionnel : dans **Authentication → Providers → Email**, désactivez « Confirm email » pour éviter l'e-mail de confirmation.
 
@@ -70,6 +70,19 @@ Ouvrez [http://localhost:3000](http://localhost:3000), connectez-vous.
 2. [vercel.com](https://vercel.com) → **Import** le dépôt.
 3. Ajoutez les variables `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` dans **Settings → Environment Variables** (et, pour l'envoi email, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `GMAIL_FROM_NAME`).
 4. **Deploy**. L'app est accessible depuis n'importe quel téléphone.
+
+---
+
+## Espace vendeur (téléphone)
+
+Page `/vendeur` : clients, ventes, encaissements et crédits, utilisable sans internet puis synchronisée.
+
+1. Exécutez [`supabase/migration_vendeurs.sql`](supabase/migration_vendeurs.sql) **après toutes les autres migrations**, puis à nouveau après chaque nouvelle table : elle réserve toutes les tables aux comptes « accès complet ». Le résultat affiché liste ces comptes.
+2. Créez le compte du vendeur dans Supabase (**Authentication → Users → Add user**). Il n'a aucun accès par défaut.
+3. Dans l'application, **Ventes → Vendeurs → Comptes** : choisissez le vendeur pour ce compte. Puis, dans **Clients**, choisissez le vendeur de chaque client.
+4. Sur le téléphone du vendeur : même adresse, connexion avec son compte, puis **Compte → Installer l'application**.
+
+Contrôle des accès sur une base locale jetable : voir `supabase/tests/vendeurs.sql`.
 
 ---
 
