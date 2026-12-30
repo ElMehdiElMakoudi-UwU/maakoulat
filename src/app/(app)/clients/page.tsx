@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { fmtNum } from "@/lib/format";
-import type { Client } from "@/lib/types";
+import type { Client, Seller } from "@/lib/types";
 import Icon from "@/components/Icon";
 import ClientDiscounts from "@/components/ClientDiscounts";
 import Loading from "@/components/Loading";
-import { confirmDialog } from "@/components/Feedback";
+import { confirmDialog, notify } from "@/components/Feedback";
 
 const emptyForm = {
   name: "",
@@ -31,6 +31,7 @@ export default function ClientsPage() {
   const supabase = useMemo(() => createClient(), []);
 
   const [clients, setClients] = useState<Client[]>([]);
+  const [sellers, setSellers] = useState<Pick<Seller, "id" | "name">[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showInactive, setShowInactive] = useState(false);
@@ -42,8 +43,12 @@ export default function ClientsPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase.from("clients").select("*").order("sort_order");
+    const [{ data }, { data: s }] = await Promise.all([
+      supabase.from("clients").select("*").order("sort_order"),
+      supabase.from("sellers").select("id,name").eq("active", true).order("sort_order"),
+    ]);
     setClients((data as Client[]) ?? []);
+    setSellers(s ?? []);
     setLoading(false);
   }, [supabase]);
 
@@ -124,8 +129,15 @@ export default function ClientsPage() {
 
   async function remove(c: Client) {
     if (!(await confirmDialog(t("confirm_delete_client")))) return;
-    await supabase.from("clients").delete().eq("id", c.id);
+    const { error } = await supabase.from("clients").delete().eq("id", c.id);
+    if (error) notify(error.code === "23503" ? t("reps_client_locked") : error.message);
     await load();
+  }
+
+  async function assign(c: Client, sellerId: string) {
+    const { error } = await supabase.from("clients").update({ seller_id: sellerId || null }).eq("id", c.id);
+    if (error) return notify(error.message);
+    setClients((old) => old.map((x) => (x.id === c.id ? { ...x, seller_id: sellerId || null } : x)));
   }
 
   async function toggleField(c: Client, field: "wants_invoice" | "active") {
@@ -239,6 +251,7 @@ export default function ClientsPage() {
                 <th className="px-3 py-2 text-start font-medium">{t("client_name")}</th>
                 <th className="px-3 py-2 text-start font-medium">{t("client_ice")}</th>
                 <th className="px-3 py-2 text-start font-medium">{t("phone")}</th>
+                <th className="px-3 py-2 text-start font-medium">{t("reps_client_seller")}</th>
                 <th className="px-3 py-2 text-end font-medium">{t("discount_rate")}</th>
                 <th className="px-3 py-2 text-center font-medium">{t("wants_invoice")}</th>
                 <th className="px-3 py-2 text-center font-medium">{t("actions")}</th>
@@ -253,6 +266,12 @@ export default function ClientsPage() {
                   </td>
                   <td className="px-3 py-2" dir="ltr">{c.ice ?? "—"}</td>
                   <td className="px-3 py-2" dir="ltr">{c.phone ?? "—"}</td>
+                  <td className="px-3 py-2">
+                    <select value={c.seller_id ?? ""} onChange={(e) => assign(c, e.target.value)} aria-label={`${t("reps_client_seller")} : ${c.name}`} className="input w-32">
+                      <option value="">—</option>
+                      {sellers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                    </select>
+                  </td>
                   <td className="px-3 py-2 text-end">{c.discount_rate ? `${fmtNum(c.discount_rate, lang)} %` : "—"}</td>
                   <td className="px-3 py-2 text-center">
                     <button

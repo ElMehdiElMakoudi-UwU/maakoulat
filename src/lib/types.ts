@@ -164,6 +164,8 @@ export interface Client {
   notes: string | null;
   active: boolean;
   sort_order: number;
+  seller_id?: string | null; // vendeur qui suit ce client (migration_vendeurs.sql)
+  opening_debt?: number | null; // null = pas encore saisie
 }
 
 export interface MonthlyVentilation {

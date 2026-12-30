@@ -1,19 +1,13 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createOwnerClient } from "@/lib/supabase/server";
 import { getMailConfig, sendMail, fromHeader, mailErrorCode } from "@/lib/mailer";
 
 // nodemailer nécessite le runtime Node.js (pas Edge).
 export const runtime = "nodejs";
 
-async function authed() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  return user ? supabase : null;
-}
-
 /** État de la configuration Gmail (sans jamais renvoyer le mot de passe). */
 export async function GET() {
-  const supabase = await authed();
+  const supabase = await createOwnerClient();
   if (!supabase) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const status = await supabase.rpc("app_secret_status", { p_key: "gmail_app_password" });
@@ -31,7 +25,7 @@ export async function GET() {
 
 /** Envoie un email de test à l'adresse Gmail configurée. */
 export async function POST() {
-  const supabase = await authed();
+  const supabase = await createOwnerClient();
   if (!supabase) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const cfg = await getMailConfig(supabase);

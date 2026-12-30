@@ -42,5 +42,19 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(redirect);
   }
 
+  // Chaque compte dans son espace. Ceci n'est qu'un aiguillage : les accès sont
+  // bloqués dans la base (supabase/migration_vendeurs.sql) et dans les routes /api.
+  if (user && !path.startsWith("/api")) {
+    const { data: role } = await supabase.rpc("my_role");
+    // Rôle inconnu (réseau, migration pas encore exécutée) : on laisse passer.
+    if (role && (role !== "owner") !== (path === "/vendeur")) {
+      const redirect = request.nextUrl.clone();
+      redirect.pathname = role === "owner" ? "/" : "/vendeur";
+      const res = NextResponse.redirect(redirect);
+      response.cookies.getAll().forEach((c) => res.cookies.set(c)); // session peut-être renouvelée à l'instant
+      return res;
+    }
+  }
+
   return response;
 }

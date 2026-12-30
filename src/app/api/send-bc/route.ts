@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createOwnerClient } from "@/lib/supabase/server";
 import { getMailConfig, sendMail, fromHeader, mailErrorCode } from "@/lib/mailer";
 
 // nodemailer nécessite le runtime Node.js (pas Edge).
@@ -16,9 +16,8 @@ interface Body {
 
 export async function POST(req: Request) {
   // 1) Authentification : seul un utilisateur connecté peut envoyer.
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
+  const supabase = await createOwnerClient();
+  if (!supabase) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 

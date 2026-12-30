@@ -1,0 +1,175 @@
+"use client";
+
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useI18n } from "@/lib/i18n";
+import { COMPANY } from "@/lib/company";
+import { fmtMoney } from "@/lib/format";
+import { applyQueue, moveDate, type RepClient } from "@/lib/rep";
+import { installOffline, signOut, startSync, sync, useRepStore, type RepState } from "@/lib/repStore";
+import Feedback, { notify } from "@/components/Feedback";
+import Icon, { type IconName } from "@/components/Icon";
+import InstallButton from "@/components/InstallButton";
+import LangToggle from "@/components/LangToggle";
+import Loading from "@/components/Loading";
+import ThemeToggle from "@/components/ThemeToggle";
+import ClientScreen, { NewClient } from "@/components/rep/ClientScreen";
+import DayScreen from "@/components/rep/DayScreen";
+import SaleForm from "@/components/rep/SaleForm";
+
+// Une seule page, écrans dans l'ancre (#/c/…) : tout s'ouvre sans internet.
+const useHash = () =>
+  useSyncExternalStore(
+    (l) => { addEventListener("hashchange", l); return () => removeEventListener("hashchange", l); },
+    () => location.hash, () => "");
+
+const TABS: { href: string; key: string; icon: IconName }[] = [
+  { href: "#/", key: "nav_clients", icon: "group" },
+  { href: "#/jour", key: "rep_day", icon: "receipt_long" },
+  { href: "#/compte", key: "rep_account", icon: "person" },
+];
+
+export default function RepApp() {
+  const { t } = useI18n();
+  const store = useRepStore();
+  const [, screen = "", id = "", sub = ""] = useHash().split("/");
+  const view = useMemo(() => (store.snapshot ? applyQueue(store.snapshot, store.queue) : null), [store.snapshot, store.queue]);
+
+  useEffect(() => {
+    installOffline().catch((e) => console.error("[offline]", e)); // réessayé à la prochaine ouverture
+    return startSync();
+  }, []);
+
+  const client = screen === "c" ? view?.clients.find((c) => c.id === id) : undefined;
+  let body: React.ReactNode;
+  if (screen === "compte") body = <Account store={store} />;
+  else if (!store.ready || (!view && store.status === "syncing")) body = <Loading />;
+  else if (!view || !store.snapshot)
+    body = store.status === "signed_out" || store.status === "no_access" ? null : (
+      <div className="card p-6 text-center">
+        <p>{t("rep_first_load")}</p>
+        <button onClick={() => void sync()} className="btn btn-primary mt-4">{t("rep_retry")}</button>
+      </div>
+    );
+  else if (client && sub === "vente") body = <SaleForm key={client.id} client={client} snapshot={store.snapshot} />;
+  else if (client) body = <ClientScreen key={client.id} client={client} moves={view.moves.filter((m) => m.client_id === client.id)} />;
+  else if (screen === "nouveau") body = <NewClient />;
+  else if (screen === "jour") body = <DayScreen moves={view.moves} clients={view.clients} queue={store.queue} />;
+  else body = <Clients clients={view.clients} />;
+
+  const tab = screen === "jour" || screen === "compte" ? `#/${screen}` : "#/";
+  return (
+    <div className="mx-auto min-h-screen max-w-xl pb-24">
+      <header className="sticky top-0 z-20 flex items-center gap-2 bg-background px-4 py-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={COMPANY.logoPath} alt="" className="h-9 w-12 rounded-lg bg-white object-contain" />
+        <span className="flex-1 truncate font-medium">{store.snapshot?.seller.name ?? t("appName")}</span>
+        <SyncChip store={store} />
+      </header>
+      <main className="px-4 pt-2">
+        {store.status === "signed_out" && (
+          <div className="card mb-4 p-4">
+            <p>{t("rep_signed_out")}</p>
+            {/* Navigation complète : le service worker et le proxy décident de la suite */}
+            <a href="/login" className="btn btn-primary mt-3">{t("signin")}</a>
+          </div>
+        )}
+        {store.status === "no_access" && <p className="card mb-4 p-4">{t("rep_no_access")}</p>}
+        {body}
+      </main>
+      {sub !== "vente" && (
+        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]">
+          <div className="mx-auto flex max-w-xl">
+            {TABS.map((x) => (
+              <a key={x.href} href={x.href} aria-current={tab === x.href ? "page" : undefined}
+                className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium ${tab === x.href ? "" : "text-muted"}`}>
+                <span className={`flex h-8 w-16 items-center justify-center rounded-full text-xl ${tab === x.href ? "bg-primary-container text-on-primary-container" : ""}`}>
+                  <Icon name={x.icon} />
+                </span>
+                {t(x.key)}
+              </a>
+            ))}
+          </div>
+        </nav>
+      )}
+      <Feedback />
+    </div>
+  );
+}
+
+function SyncChip({ store }: { store: RepState }) {
+  const { t } = useI18n();
+  const n = store.queue.length;
+  const [icon, label]: [IconName, string] =
+    n && store.status !== "syncing" ? ["schedule", `${n} ${t("rep_pending")}`]
+      : store.status === "syncing" ? ["sync", t("rep_syncing")]
+        : store.status === "idle" ? ["check", t("rep_synced")]
+          : store.status === "offline" ? ["schedule", t("rep_offline")]
+            : ["warning", t("rep_sync_error")];
+  return (
+    <button onClick={() => void sync()} className="chip" aria-live="polite">
+      <Icon name={icon} /> {label}
+    </button>
+  );
+}
+
+function Clients({ clients }: { clients: RepClient[] }) {
+  const { t, lang } = useI18n();
+  const [search, setSearch] = useState("");
+  const [debtOnly, setDebtOnly] = useState(false);
+  const q = search.trim().toLowerCase();
+  const list = clients.filter((c) => (!debtOnly || c.balance > 0) && (!q || c.name.toLowerCase().includes(q) || (c.phone ?? "").includes(q)));
+  return (
+    <>
+      <div className="card mb-4 p-4">
+        <div className="text-sm text-muted">{t("rep_total_due")}</div>
+        <div className="text-3xl font-medium">{fmtMoney(clients.reduce((s, c) => s + Math.max(0, c.balance), 0), lang)}</div>
+      </div>
+      <div className="mb-3 flex items-center gap-2">
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="input min-h-11 flex-1" />
+        <button onClick={() => setDebtOnly(!debtOnly)} aria-pressed={debtOnly} className="chip min-h-11">{t("rep_with_debt")}</button>
+      </div>
+      <a href="#/nouveau" className="btn btn-tonal mb-3 min-h-11 w-full"><Icon name="add" /> {t("rep_new_client")}</a>
+      {list.length === 0 ? (
+        <p className="card p-6 text-center text-muted">{t("rep_no_client")}</p>
+      ) : (
+        <ul className="card divide-y divide-border">
+          {list.map((c) => (
+            <li key={c.id}>
+              <a href={`#/c/${c.id}`} className="flex min-h-16 items-center gap-3 px-4 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{c.name}</span>
+                  {c.phone && <span className="block text-start text-sm text-muted"><bdi dir="ltr">{c.phone}</bdi></span>}
+                </span>
+                <span className={c.balance > 0 ? "font-medium" : "text-sm text-muted"}>
+                  {c.balance > 0 ? fmtMoney(c.balance, lang) : t("rep_settled")}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function Account({ store }: { store: RepState }) {
+  const { t, lang } = useI18n();
+  async function logout() {
+    if (await signOut()) location.assign("/login");
+    else notify(t("rep_logout_blocked"));
+  }
+  return (
+    <div className="card space-y-4 p-4">
+      <div>
+        <div className="text-sm text-muted">{t("rep_last_sync")}</div>
+        <div>{store.syncedAt ? moveDate(store.syncedAt, lang) : "—"}</div>
+      </div>
+      <div className="flex items-center gap-2"><LangToggle /><ThemeToggle /></div>
+      <InstallButton />
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => void sync()} className="btn btn-tonal min-h-11"><Icon name="sync" /> {t("rep_sync_now")}</button>
+        <button onClick={logout} className="btn btn-outline min-h-11"><Icon name="logout" className="rtl:rotate-180" /> {t("logout")}</button>
+      </div>
+    </div>
+  );
+}

@@ -26,6 +26,9 @@ language sql immutable as $$
   select p_key in ('gmail_app_password');
 $$;
 
+-- ATTENTION : si ce fichier est relancé, relancer ensuite migration_vendeurs.sql,
+-- qui réserve set_app_secret / get_app_secret au propriétaire.
+
 -- Enregistre (ou efface si valeur vide) un secret.
 create or replace function set_app_secret(p_key text, p_value text) returns void
 language plpgsql security definer set search_path = public as $$
