@@ -1797,6 +1797,24 @@ export const DICT: Dict = {
   reps_you: { fr: "vous", ar: "أنت" },
   reps_client_seller: { fr: "Vendeur", ar: "البائع" },
   reps_client_locked: { fr: "Ce client a des ventes ou des paiements : désactivez-le au lieu de le supprimer.", ar: "لهذا الزبون مبيعات أو أداءات: عطّله بدل حذفه." },
+
+  // Import de clients
+  ci_title: { fr: "Importer des clients (CSV)", ar: "استيراد الزبناء (CSV)" },
+  ci_hint: { fr: "Le fichier doit avoir une ligne d'en-tête. Rien n'est enregistré avant votre validation, et les clients existants ne sont pas modifiés.", ar: "يجب أن يحتوي الملف على سطر عناوين. لا يُسجل شيء قبل تأكيدك، ولا يتغير الزبناء الموجودون." },
+  ci_choose: { fr: "Choisir un fichier", ar: "اختيار ملف" },
+  ci_empty: { fr: "Aucune ligne trouvée dans ce fichier.", ar: "لم يُعثر على أي سطر في هذا الملف." },
+  ci_columns: { fr: "Colonnes du fichier", ar: "أعمدة الملف" },
+  ci_none: { fr: "Non importé", ar: "غير مستورد" },
+  ci_ignored: { fr: "Colonnes ignorées :", ar: "أعمدة متجاهلة:" },
+  ci_debt_hint: { fr: "Un crédit à 0 est laissé « non saisi » : le vendeur pourra encore entrer la dette réelle.", ar: "الدين 0 يبقى «غير مسجل»: يمكن للبائع إدخال الدين الحقيقي لاحقًا." },
+  ci_reps: { fr: "Vendeurs du fichier", ar: "بائعو الملف" },
+  ci_no_rep: { fr: "Sans vendeur", ar: "بدون بائع" },
+  ci_same_phone: { fr: "Même téléphone que", ar: "نفس هاتف" },
+  ci_same_name: { fr: "Même nom que", ar: "نفس اسم" },
+  ci_phone_check: { fr: "Numéro à vérifier", ar: "رقم يجب التحقق منه" },
+  ci_include: { fr: "Importer", ar: "استيراد" },
+  ci_all: { fr: "Tout sélectionner", ar: "تحديد الكل" },
+  ci_done: { fr: "clients importés.", ar: "زبناء مستوردون." },
 };
 
 interface I18nCtx {

@@ -7,6 +7,7 @@ import { fmtNum } from "@/lib/format";
 import type { Client, Seller } from "@/lib/types";
 import Icon from "@/components/Icon";
 import ClientDiscounts from "@/components/ClientDiscounts";
+import ClientImport from "@/components/ClientImport";
 import Loading from "@/components/Loading";
 import { confirmDialog, notify } from "@/components/Feedback";
 
@@ -39,6 +40,7 @@ export default function ClientsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ClientForm>(emptyForm);
+  const [importOpen, setImportOpen] = useState(false);
   const [discountsFor, setDiscountsFor] = useState<Client | null>(null);
 
   const load = useCallback(async () => {
@@ -153,12 +155,10 @@ export default function ClientsPage() {
           <h1 className="page-title">{t("clients_title")}</h1>
           <p className="max-w-xl text-sm text-muted">{t("clients_hint")}</p>
         </div>
-        <button
-          onClick={openAdd}
-          className="btn btn-primary"
-        >
-          + {t("add_client")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setImportOpen(true)} className="btn btn-outline"><Icon name="upload" /> {t("import_csv")}</button>
+          <button onClick={openAdd} className="btn btn-primary">+ {t("add_client")}</button>
+        </div>
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -233,6 +233,10 @@ export default function ClientsPage() {
             </button>
           </div>
         </div>
+      )}
+
+      {importOpen && (
+        <ClientImport clients={clients} sellers={sellers} onClose={() => setImportOpen(false)} onDone={load} />
       )}
 
       {discountsFor && (

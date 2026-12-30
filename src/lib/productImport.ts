@@ -43,7 +43,7 @@ const HEADER_ALIASES: Record<TemplateColumn, string[]> = {
   supplier: ["supplier", "fournisseur", "frs"],
 };
 
-function normHeader(s: string): string {
+export function normHeader(s: string): string {
   return s
     .trim()
     .toLowerCase()
@@ -51,7 +51,7 @@ function normHeader(s: string): string {
     .replace(/[^a-z0-9]/g, "");
 }
 
-export function splitCsvLine(line: string): string[] {
+export function splitCsvLine(line: string, separators = ",;"): string[] {
   const out: string[] = [];
   let cur = "";
   let inQ = false;
@@ -65,7 +65,7 @@ export function splitCsvLine(line: string): string[] {
         } else inQ = false;
       } else cur += c;
     } else if (c === '"') inQ = true;
-    else if (c === "," || c === ";") {
+    else if (separators.includes(c)) {
       out.push(cur);
       cur = "";
     } else cur += c;
@@ -75,7 +75,7 @@ export function splitCsvLine(line: string): string[] {
 }
 
 // « 39,17 » -> 39.17 ; « 20,00% » -> 20 ; « 1.234,50 » -> 1234.5
-function num(s: string | undefined): number {
+export function num(s: string | undefined): number {
   if (!s) return 0;
   let t = s.trim().replace(/%/g, "").replace(/\s/g, "");
   if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
