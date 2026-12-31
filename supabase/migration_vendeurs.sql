@@ -127,6 +127,159 @@ language sql immutable as $$
          * (1 + coalesce(p.vat_rate, 0) / 100);
 $$;
 
+-- ---------- Stock voiture et chargements ----------
+-- Un chargement = une colonne « dépôt → vendeur » sur la tournée en cours du responsable
+-- du dépôt (comme sur la page Tournées) : elle sort de son stock et entre dans celui du
+-- vendeur. La colonne porte l'id de la demande ; les quantités chargées ne sont que là.
+create table if not exists load_requests (
+  id         uuid primary key, -- vient du téléphone : un renvoi ne crée pas de doublon
+  seller_id  uuid not null references sellers(id) on delete cascade,
+  status     text not null default 'pending' check (status in ('pending','approved','refused','cancelled')),
+  created_at timestamptz not null default now(),
+  decided_at timestamptz,
+  decided_by uuid
+);
+create index if not exists idx_load_requests_seller on load_requests(seller_id, created_at);
+-- Quantités demandées ; aucune ligne pour un chargement direct, sans demande.
+create table if not exists load_request_lines (
+  request_id uuid not null references load_requests(id) on delete cascade,
+  product_id uuid not null references products(id) on delete cascade,
+  quantity   numeric(12,3) not null check (quantity > 0),
+  primary key (request_id, product_id)
+);
+
+-- Lignes d'une tournée : mêmes règles de signe que src/lib/trips.ts (colSign, isReceivedCheckOnly).
+create or replace function trip_rows(p_trip uuid)
+returns table (product_id uuid, unit_price numeric, dep numeric, returned numeric)
+language sql stable set search_path = public as $$
+  with own_in as (
+    select exists (select 1 from seller_trip_columns c join seller_trip_cells x on x.column_id = c.id
+      join seller_trips t on t.id = c.trip_id join sellers s on s.id = t.seller_id
+      where c.trip_id = p_trip and c.kind = 'in' and x.quantity <> 0 and not s.depot_manager) as only_check
+  ), moves as (
+    select x.product_id, sum(x.quantity * case when c.trip_id <> p_trip then case when only_check then 0 else 1 end
+      when c.kind = 'in' then 1 else -1 end) as qty
+    from seller_trip_columns c join seller_trip_cells x on x.column_id = c.id cross join own_in
+    where p_trip in (c.trip_id, c.target_trip_id) group by 1
+  )
+  select coalesce(l.product_id, m.product_id), l.unit_price, coalesce(l.in_car, 0) + coalesce(m.qty, 0), l.returned
+  from (select * from seller_trip_lines where trip_id = p_trip) l full join moves m on m.product_id = l.product_id;
+$$;
+
+-- Stock dans la voiture (ou au dépôt pour son responsable), d'après la dernière tournée :
+-- en cours, départ moins ce que le vendeur a saisi comme vendu ; clôturée ou comptée, le retour.
+create or replace function seller_stock(p_seller uuid)
+returns table (product_id uuid, name text, category text, sort_order int, loaded numeric, sold numeric, quantity numeric)
+language sql stable set search_path = public as $$
+  with t as (
+    -- Créée le jour même : les ventes d'avant sa création sont déjà dans la tournée précédente.
+    select id, closed, case when (created_at at time zone 'Africa/Casablanca')::date = trip_date then created_at
+      else trip_date::timestamp at time zone 'Africa/Casablanca' end as since
+    from seller_trips where seller_id = p_seller order by trip_date desc limit 1
+  ), app as (
+    select l.product_id, sum(l.quantity) as qty from t join client_sales s on s.seller_id = p_seller and s.made_at >= t.since and s.cancelled_at is null
+      join client_sale_lines l on l.sale_id = s.id where not t.closed group by 1
+  ), r as (
+    select coalesce(x.product_id, app.product_id) as product_id, x.returned, coalesce(x.dep, 0) as dep, coalesce(app.qty, 0) as qty
+    from (select tr.* from t, trip_rows(t.id) tr) x full join app on app.product_id = x.product_id
+  )
+  select p.id, p.name, p.category, p.sort_order, r.dep,
+    case when t.closed or r.returned is not null then r.dep - coalesce(r.returned, 0) else r.qty end,
+    case when t.closed or r.returned is not null then coalesce(r.returned, 0) else r.dep - r.qty end
+  from t, r join products p on p.id = r.product_id
+  where (r.dep <> 0 or r.qty <> 0 or r.returned <> 0) and lower(trim(coalesce(p.category, ''))) <> 'traiteur';
+$$;
+
+-- Tournée en cours du vendeur. Si la dernière est clôturée, en ouvre une avec
+-- « Voiture » = son retour, comme le bouton Créer de la page Tournées.
+create or replace function open_trip(p_seller sellers) returns uuid
+language plpgsql set search_path = public as $$
+declare
+  last seller_trips;
+  v_id uuid;
+begin
+  select * into last from seller_trips where seller_id = p_seller.id order by trip_date desc limit 1;
+  if last.id is not null and not last.closed then return last.id; end if;
+  insert into seller_trips (seller_id, trip_date)
+    values (p_seller.id, greatest((now() at time zone 'Africa/Casablanca')::date, last.trip_date + 1)) returning id into v_id;
+  insert into seller_trip_lines (trip_id, product_id, in_car, unit_price)
+    select v_id, p.id, l.returned, round(seller_price_ttc(p, p_seller.kind), 2)
+    from seller_trip_lines l join products p on p.id = l.product_id
+    where l.trip_id = last.id and l.returned > 0 and lower(trim(coalesce(p.category, ''))) <> 'traiteur';
+  return v_id;
+end $$;
+
+create or replace function can_load() returns boolean
+language sql stable security definer set search_path = public as $$
+  select is_owner() or exists (select 1 from sellers where id = my_seller_id() and depot_manager);
+$$;
+
+-- Charge un vendeur depuis le dépôt : accepte la demande p_id (quantités ajustables),
+-- ou enregistre un chargement direct si p_id n'est pas une demande.
+-- p_lines : [{product_id, quantity}]. Propriétaire ou responsable du dépôt.
+create or replace function record_load(p_id uuid, p_seller uuid, p_lines jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  d sellers;
+  s sellers;
+  r load_requests;
+  v_from uuid;
+  v_to uuid;
+  v_col uuid;
+  v_day text := to_char(now() at time zone 'Africa/Casablanca', 'DD/MM');
+begin
+  if not can_load() then raise exception 'unauthorized'; end if;
+  select * into d from sellers where depot_manager and active order by sort_order limit 1;
+  if d.id is null then raise exception 'no_depot'; end if;
+  select * into s from sellers where id = p_seller and active and not depot_manager;
+  if s.id is null then raise exception 'invalid'; end if;
+  perform 1 from sellers where id in (d.id, s.id) order by id for update; -- un chargement à la fois
+
+  select * into r from load_requests where id = p_id;
+  if r.id is null then
+    insert into load_requests (id, seller_id, status, decided_at, decided_by) values (p_id, s.id, 'approved', now(), auth.uid());
+  else
+    if r.status = 'approved' and r.decided_by = auth.uid() then return; end if; -- renvoi après coupure
+    if r.status <> 'pending' then raise exception 'already_decided'; end if;
+    if r.seller_id <> s.id then raise exception 'invalid'; end if;
+    update load_requests set status = 'approved', decided_at = now(), decided_by = auth.uid() where id = p_id;
+  end if;
+
+  v_from := open_trip(d);
+  v_to := open_trip(s);
+  insert into seller_trip_columns (id, trip_id, kind, label, target_trip_id, sort_order)
+    values (p_id, v_from, 'out_seller', d.name || ' → ' || s.name || ' ' || v_day, v_to,
+            (select count(*) from seller_trip_columns where trip_id = v_from));
+  insert into seller_trip_cells (column_id, product_id, quantity)
+    select p_id, p.id, (l->>'quantity')::numeric from jsonb_array_elements(p_lines) l join products p on p.id = (l->>'product_id')::uuid
+    where (l->>'quantity')::numeric > 0 and lower(trim(coalesce(p.category, ''))) <> 'traiteur';
+  if jsonb_array_length(p_lines) = 0 or (select count(*) from seller_trip_cells where column_id = p_id) <> jsonb_array_length(p_lines) then
+    raise exception 'invalid';
+  end if;
+
+  -- Chargement déjà saisi à la main sur sa fiche : seules ses propres colonnes comptent
+  -- (la colonne reçue sert de contrôle), donc on y ajoute aussi ce chargement.
+  if exists (select 1 from seller_trip_columns c join seller_trip_cells x on x.column_id = c.id
+             where c.trip_id = v_to and c.kind = 'in' and x.quantity <> 0) then
+    insert into seller_trip_columns (trip_id, kind, label, sort_order)
+      values (v_to, 'in', 'Chargement ' || v_day, (select count(*) from seller_trip_columns where trip_id = v_to)) returning id into v_col;
+    insert into seller_trip_cells select v_col, product_id, quantity from seller_trip_cells where column_id = p_id;
+  end if;
+
+  update seller_trips t set sales_total =
+      coalesce((select round(sum((x.dep - x.returned) * x.unit_price), 2) from trip_rows(t.id) x where x.returned is not null), 0)
+    where t.id in (v_from, v_to);
+end $$;
+
+create or replace function refuse_load(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not can_load() then raise exception 'unauthorized'; end if;
+  update load_requests set status = 'refused', decided_at = now(), decided_by = auth.uid()
+    where id = p_id and (status = 'pending' or (status = 'refused' and decided_by = auth.uid()));
+  if not found then raise exception 'already_decided'; end if;
+end $$;
+
 -- ---------- Synchronisation du téléphone ----------
 -- Seul point d'entrée des vendeurs. Enregistre les opérations en attente puis
 -- renvoie l'état à jour. Une opération refusée n'empêche pas les autres.
@@ -149,8 +302,31 @@ begin
   for op in select * from jsonb_array_elements(p_ops) loop
     begin
       v_id := (op->>'id')::uuid;
-      v_client := (op->>'client_id')::uuid;
+      v_client := nullif(op->>'client_id', '')::uuid;
       v_at := least(coalesce((op->>'made_at')::timestamptz, now()), now());
+
+      if op->>'type' like 'load%' then
+        case op->>'type'
+          when 'load_request' then
+            if me.depot_manager then raise exception 'invalid'; end if;
+            insert into load_requests (id, seller_id, created_at) values (v_id, me.id, v_at)
+              on conflict (id) do nothing returning true into v_new;
+            if v_new then
+              insert into load_request_lines (request_id, product_id, quantity)
+                select v_id, (l->>'product_id')::uuid, (l->>'quantity')::numeric from jsonb_array_elements(op->'lines') l;
+              if not found then raise exception 'invalid'; end if;
+            end if;
+          when 'load_cancel' then
+            update load_requests set status = 'cancelled', decided_at = now(), decided_by = auth.uid()
+              where id = (op->>'request_id')::uuid and seller_id = me.id and status in ('pending', 'cancelled');
+            if not found then raise exception 'already_decided'; end if;
+          when 'load' then perform record_load(coalesce((op->>'request_id')::uuid, v_id), (op->>'seller_id')::uuid, op->'lines');
+          when 'load_refuse' then perform refuse_load((op->>'request_id')::uuid);
+          else raise exception 'invalid';
+        end case;
+        res := res || jsonb_build_object('id', op->>'id', 'ok', true);
+        continue;
+      end if;
 
       if op->>'type' = 'client' then
         if coalesce(trim(op->>'name'), '') = '' then raise exception 'invalid'; end if;
@@ -208,7 +384,7 @@ begin
       res := res || jsonb_build_object('id', op->>'id', 'ok', true);
     exception when others then
       res := res || jsonb_build_object('id', op->>'id', 'ok', false,
-        'error', case when sqlerrm in ('client_not_yours', 'invalid') then sqlerrm else 'invalid' end);
+        'error', case when sqlerrm in ('client_not_yours', 'invalid', 'already_decided', 'no_depot', 'unauthorized') then sqlerrm else 'invalid' end);
     end;
   end loop;
 
@@ -222,6 +398,20 @@ begin
         'tiers', (select coalesce(jsonb_agg(jsonb_build_object('threshold', b.threshold, 'bonus', b.bonus) order by b.threshold), '[]')
           from seller_bonus_tiers b where b.seller_id = me.id and b.month = to_char(v_month, 'YYYY-MM')))
       from sales s where s.seller_id = me.id and s.sale_date >= v_month and s.sale_date < v_month + interval '1 month'),
+    'stock', (select coalesce(jsonb_agg(k), '[]') from seller_stock(me.id) k),
+    -- Ses demandes et chargements ; ceux de tous les vendeurs pour le responsable du dépôt.
+    'loads', (select coalesce(jsonb_agg(jsonb_build_object(
+        'id', q.id, 'seller_id', q.seller_id, 'seller', s.name, 'status', q.status, 'created_at', q.created_at,
+        'lines', (select coalesce(jsonb_agg(jsonb_build_object('product_id', p.id, 'name', p.name, 'category', p.category,
+            'sort_order', p.sort_order, 'asked', a.quantity, 'loaded', x.quantity)), '[]')
+          from products p
+          left join load_request_lines a on a.product_id = p.id and a.request_id = q.id
+          left join seller_trip_cells x on x.product_id = p.id and x.column_id = q.id
+          where a.quantity is not null or x.quantity is not null)) order by q.created_at desc), '[]')
+      from load_requests q join sellers s on s.id = q.seller_id
+      where (me.depot_manager or q.seller_id = me.id) and (q.status = 'pending' or q.created_at > now() - interval '30 days')),
+    'load_sellers', case when me.depot_manager then (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by s.sort_order), '[]')
+      from sellers s where s.active and not s.depot_manager and s.kind = 'retail') end,
     -- Totaux de toutes ses tournées (le reste dû se calcule depuis le début), fiche des plus récentes.
     -- shortcut: 15 fiches gardées sur le téléphone, charger à la demande s'il en faut de plus anciennes.
     'trips', (select coalesce(jsonb_agg(jsonb_build_object(
@@ -344,7 +534,8 @@ do $$
 declare f text;
 begin
   foreach f in array array['is_owner()', 'my_seller_id()', 'my_role()', 'list_accounts()', 'set_account_access(uuid, text)',
-                           'rep_sync(jsonb)', 'rep_gap(uuid, date, date)'] loop
+                           'rep_sync(jsonb)', 'rep_gap(uuid, date, date)', 'can_load()', 'record_load(uuid, uuid, jsonb)', 'refuse_load(uuid)',
+                           'trip_rows(uuid)', 'seller_stock(uuid)', 'open_trip(sellers)'] loop
     execute format('revoke all on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
