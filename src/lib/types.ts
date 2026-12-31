@@ -78,6 +78,7 @@ export interface SupplierCheque {
   status: ChequeStatus;
   payment_id: string | null; // paiement fournisseur créé/rattaché quand le chèque est débité
   note: string | null;
+  gcal_key?: string | null; // événement Google Agenda d'origine (migration_gcal.sql)
   created_at?: string;
 }
 
