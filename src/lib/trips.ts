@@ -37,6 +37,7 @@ export interface TripCash {
   quantity: number | null;
   unit_amount: number | null;
   amount: number;
+  source_id?: string | null; // remise ou versement : s'annule sur la page Caisse vendeurs
 }
 
 export const CASH_KINDS: TripCashKind[] = ["expense", "discount", "deposit", "cash"];

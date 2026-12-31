@@ -1,7 +1,8 @@
 // node --test --experimental-strip-types src/lib/rep.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyLoads, applyQueue, clientPrice, saleTotal, totals, tripSheet, whatsappNumber, type RepOp, type RepSnapshot, type RepTrip } from "./rep.ts";
+import { applyCash, applyLoads, applyQueue, clientPrice, handoverGap, matchClient, saleTotal, totals, tripSheet, whatsappNumber, type RepOp, type RepSnapshot, type RepTrip } from "./rep.ts";
+import { receiptData, receiptText } from "./receipt.ts";
 
 const snap: RepSnapshot = {
   seller: { id: "s", name: "Hamza" }, category_order: null,
@@ -85,4 +86,42 @@ test("stock et demandes : ce qui n'est pas encore envoyé compte, ce qui est ref
   assert.deepEqual(r.stock.map((x) => [x.loaded, x.sold, x.quantity]), [[15, 5, 10]]);
   assert.deepEqual(r.loads.map((x) => x.status), ["cancelled", "approved"]);
   assert.equal(s.stock![0].quantity, 18);
+});
+
+test("client trouvé par nom ou par numéro, quelle que soit l'écriture", () => {
+  const c = { name: "Café Central 2", phone: "+212 612-345678" };
+  for (const q of ["", "central", "0612", "06 12 34 56 78", "+212612", "345"]) assert.ok(matchClient(c, q), q);
+  for (const q of ["0699", "atlas", "café 0612"]) assert.ok(!matchClient(c, q), q);
+  assert.ok(matchClient({ name: "X", phone: "0612345678" }, "+212 6 12"));
+});
+
+test("reçu : montants, et crédit total seulement si le crédit de départ est connu", () => {
+  const sale = { id: "abcdef12-0", type: "sale" as const, client_id: "c", made_at: at, total: 70, paid: 20, lines: [{ product_id: "p", name: "Tortilla", quantity: 10, unit_price: 7 }] };
+  const make = (has_opening: boolean) => receiptText(receiptData(sale, { ...snap.clients[0], has_opening, balance: 90 }, "Hamza", { name: "MAAKOULATCOM", tel: "06" }, (k) => k, "fr"));
+  assert.match(make(true), /Tortilla\n10 × 7 DH = 70 DH[\s\S]*total : \*70 DH\*[\s\S]*rep_received : \*20 DH\*[\s\S]*rep_rest : \*50 DH\*[\s\S]*rep_credit_at : \*90 DH\*/);
+  assert.doesNotMatch(make(false), /rep_credit_at/);
+});
+
+test("caisse hors ligne : encaissé, remise confirmée avec écart, versement de deux montants", () => {
+  const trip = { trip_id: "t", trip_date: "2026-12-30", closed: false, collected: 1000, handed: 0, expenses: 0, balance: 1000 };
+  const s: RepSnapshot = { ...snap, seller: { id: "h", name: "Hamza" }, cash: {
+    sellers: [{ id: "h", name: "Hamza", depot_manager: true, held: 0, trips: [{ ...trip }] }, { id: "m", name: "Mohammed", depot_manager: false, held: 100, trips: [{ ...trip }] }],
+    handovers: [{ id: "r", seller_id: "m", seller: "Mohammed", status: "pending", cash: 700, cheques: 200, got_cash: null, got_cheques: null, receiver: null, created_at: at }],
+    deposits: [], expenses: [],
+  } };
+  const base = { client_id: "", made_at: at };
+  const st = applyCash(s, [
+    { ...base, type: "payment", id: "1", client_id: "c", amount: 50 },
+    { ...base, type: "cash_confirm", id: "2", request_id: "r", cash: 650, cheques: 200 },
+    { ...base, type: "cash_deposit", id: "3", day: "2026-12-31", parts: [{ seller_id: "h", amount: 300 }, { seller_id: "m", amount: 750 }] },
+    { ...base, type: "cash_deposit", id: "4", day: "2026-12-31", parts: [{ seller_id: "h", amount: 1 }], error: "invalid" },
+    { ...base, type: "cash_expense", id: "5", day: "2026-12-31", label: "Gasoil", amount: 200 },
+    { ...base, type: "cash_expense", id: "6", day: "2026-12-31", label: "Repas", amount: 40 },
+    { ...base, type: "cash_cancel", id: "7", request_id: "6" },
+  ])!;
+  assert.deepEqual(st.expenses.map((x) => x.status), ["cancelled", "pending"]); // et rien de soustrait ci-dessous
+  assert.deepEqual(st.sellers.map((x) => [x.trips[0].balance, x.held]), [[750, 0], [150, 0]]);
+  assert.equal(handoverGap(st.handovers[0]), -50);
+  assert.equal(st.deposits.length, 1);
+  assert.equal(s.cash!.sellers[0].trips[0].balance, 1000);
 });

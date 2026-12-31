@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/lib/i18n";
 import { COMPANY } from "@/lib/company";
 import { fmtMoney } from "@/lib/format";
-import { applyLoads, applyQueue, moveDate, type RepClient } from "@/lib/rep";
+import { applyCash, applyLoads, applyQueue, matchClient, moveDate, type RepClient } from "@/lib/rep";
 import { installOffline, signOut, startSync, sync, useRepStore, type RepState } from "@/lib/repStore";
 import Feedback, { notify } from "@/components/Feedback";
 import Icon, { type IconName } from "@/components/Icon";
@@ -12,9 +12,12 @@ import InstallButton from "@/components/InstallButton";
 import LangToggle from "@/components/LangToggle";
 import Loading from "@/components/Loading";
 import ThemeToggle from "@/components/ThemeToggle";
-import ClientScreen, { NewClient } from "@/components/rep/ClientScreen";
+import ClientScreen, { BackLink, NewClient } from "@/components/rep/ClientScreen";
+import CashScreen from "@/components/rep/CashScreen";
 import DayScreen from "@/components/rep/DayScreen";
+import ExpensesScreen from "@/components/rep/ExpensesScreen";
 import GoalsScreen from "@/components/rep/GoalsScreen";
+import Receipt from "@/components/rep/Receipt";
 import SaleForm from "@/components/rep/SaleForm";
 import StockScreen from "@/components/rep/StockScreen";
 import TripsScreen from "@/components/rep/TripsScreen";
@@ -45,6 +48,8 @@ export default function RepApp() {
   }, []);
 
   const client = screen === "c" ? view?.clients.find((c) => c.id === id) : undefined;
+  const sale = screen === "recu" ? view?.moves.find((m) => m.id === id && m.lines) : undefined;
+  const buyer = sale && view?.clients.find((c) => c.id === sale.client_id);
   let body: React.ReactNode;
   if (screen === "compte") body = <Account store={store} />;
   else if (!store.ready || (!view && store.status === "syncing")) body = <Loading />;
@@ -55,19 +60,28 @@ export default function RepApp() {
         <button onClick={() => void sync()} className="btn btn-primary mt-4">{t("rep_retry")}</button>
       </div>
     );
-  else if (client && sub === "vente") body = <SaleForm key={client.id} client={client} snapshot={store.snapshot} />;
+  else if (client && sub === "vente") body = <SaleForm key={client.id} client={client} snapshot={store.snapshot} queue={store.queue} />;
   else if (client) body = <ClientScreen key={client.id} client={client} moves={view.moves.filter((m) => m.client_id === client.id)} />;
+  else if (sale && buyer) body = <Receipt key={sale.id} sale={sale} client={buyer} seller={store.snapshot.seller.name} />;
+  else if (screen === "vente") body = <PickClient clients={view.clients} />;
   else if (screen === "nouveau") body = <NewClient />;
-  else if (screen === "jour") body = <DayScreen moves={view.moves} clients={view.clients} queue={store.queue} />;
+  else if (screen === "jour") body = <DayScreen moves={view.moves} clients={view.clients} queue={store.queue} cash={applyCash(store.snapshot, store.queue)?.sellers.find((s) => s.id === store.snapshot!.seller.id)?.trips[0]?.balance} />;
   else if (screen === "stock") body = <StockScreen key={id} snapshot={store.snapshot} queue={store.queue} id={id} />;
   else if (screen === "tournees") body = <TripsScreen key={id} snapshot={store.snapshot} id={id} />;
+  else if (screen === "caisse") body = <CashScreen snapshot={store.snapshot} queue={store.queue} />;
+  else if (screen === "depenses") body = <ExpensesScreen snapshot={store.snapshot} queue={store.queue} />;
   else if (screen === "objectifs") body = <GoalsScreen perf={store.snapshot.performance} />;
   else body = <Clients clients={view.clients} />;
 
-  const tab = ["jour", "stock", "tournees", "objectifs", "compte"].includes(screen) ? `#/${screen}` : "#/";
+  const tab = screen === "caisse" || screen === "depenses" ? "#/jour" : ["jour", "stock", "tournees", "objectifs", "compte"].includes(screen) ? `#/${screen}` : "#/";
   const form = sub === "vente" || (screen === "stock" && !!id); // un bouton occupe déjà le bas de l'écran
   // Demandes auxquelles le responsable du dépôt doit répondre
-  const waiting = store.snapshot?.seller.depot_manager ? applyLoads(store.snapshot, store.queue).loads.filter((l) => l.status === "pending").length : 0;
+  const manager = store.snapshot?.seller.depot_manager ? store.snapshot : null;
+  const isPending = (x: { status: string }) => x.status === "pending";
+  const waiting: Record<string, number> = manager ? {
+    "#/stock": applyLoads(manager, store.queue).loads.filter(isPending).length,
+    "#/jour": applyCash(manager, store.queue)?.handovers.filter(isPending).length ?? 0,
+  } : {};
   return (
     <div className="mx-auto min-h-screen max-w-xl pb-24">
       <header className="sticky top-0 z-20 flex items-center gap-2 bg-background px-4 py-2">
@@ -96,8 +110,8 @@ export default function RepApp() {
                 className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium ${tab === x.href ? "" : "text-muted"}`}>
                 <span className={`relative flex h-8 w-16 items-center justify-center rounded-full text-xl ${tab === x.href ? "bg-primary-container text-on-primary-container" : ""}`}>
                   <Icon name={x.icon} />
-                  {x.href === "#/stock" && waiting > 0 && (
-                    <span className="absolute end-2 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs text-primary-fg" aria-label={`${waiting} ${t("load_waiting")}`}>{waiting}</span>
+                  {waiting[x.href] > 0 && (
+                    <span className="absolute end-2 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs text-primary-fg" aria-label={`${waiting[x.href]} ${t("load_waiting")}`}>{waiting[x.href]}</span>
                   )}
                 </span>
                 {t(x.key)}
@@ -131,26 +145,49 @@ function Clients({ clients }: { clients: RepClient[] }) {
   const { t, lang } = useI18n();
   const [search, setSearch] = useState("");
   const [debtOnly, setDebtOnly] = useState(false);
-  const q = search.trim().toLowerCase();
-  const list = clients.filter((c) => (!debtOnly || c.balance > 0) && (!q || c.name.toLowerCase().includes(q) || (c.phone ?? "").includes(q)));
+  const list = clients.filter((c) => (!debtOnly || c.balance > 0) && matchClient(c, search));
   return (
     <>
       <div className="card mb-4 p-4">
         <div className="text-sm text-muted">{t("rep_total_due")}</div>
         <div className="text-3xl font-medium">{fmtMoney(clients.reduce((s, c) => s + Math.max(0, c.balance), 0), lang)}</div>
       </div>
+      <a href="#/vente" className="btn btn-primary mb-4 min-h-12 w-full"><Icon name="shopping_cart" /> {t("rep_new_sale")}</a>
       <div className="mb-3 flex items-center gap-2">
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="input min-h-11 flex-1" />
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("rep_search_client")} aria-label={t("rep_search_client")} className="input min-h-11 flex-1" />
         <button onClick={() => setDebtOnly(!debtOnly)} aria-pressed={debtOnly} className="chip min-h-11">{t("rep_with_debt")}</button>
       </div>
       <a href="#/nouveau" className="btn btn-tonal mb-3 min-h-11 w-full"><Icon name="add" /> {t("rep_new_client")}</a>
+      <ClientList list={list} href={(c) => `#/c/${c.id}`} />
+    </>
+  );
+}
+
+/** Nouvelle vente : choix du client, puis saisie des produits. */
+function PickClient({ clients }: { clients: RepClient[] }) {
+  const { t } = useI18n();
+  const [search, setSearch] = useState("");
+  return (
+    <>
+      <BackLink href="#/">{t("rep_new_sale")}</BackLink>
+      <input autoFocus type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("rep_search_client")} aria-label={t("rep_search_client")} className="input mb-3 min-h-12" />
+      <ClientList list={clients.filter((c) => matchClient(c, search))} href={(c) => `#/c/${c.id}/vente`} />
+      <a href="#/nouveau" className="btn btn-tonal mt-3 min-h-11 w-full"><Icon name="add" /> {t("rep_new_client")}</a>
+    </>
+  );
+}
+
+function ClientList({ list, href }: { list: RepClient[]; href: (c: RepClient) => string }) {
+  const { t, lang } = useI18n();
+  return (
+    <>
       {list.length === 0 ? (
         <p className="card p-6 text-center text-muted">{t("rep_no_client")}</p>
       ) : (
         <ul className="card divide-y divide-border">
           {list.map((c) => (
             <li key={c.id}>
-              <a href={`#/c/${c.id}`} className="flex min-h-16 items-center gap-3 px-4 py-2">
+              <a href={href(c)} className="flex min-h-16 items-center gap-3 px-4 py-2">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{c.name}</span>
                   {c.phone && <span className="block text-start text-sm text-muted"><bdi dir="ltr">{c.phone}</bdi></span>}

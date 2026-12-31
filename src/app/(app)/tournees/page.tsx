@@ -659,7 +659,7 @@ export default function TourneesPage() {
                     </td>
                     <td className="py-1.5 text-end text-danger">− {fmtMoney(cashAmount(c), lang)}</td>
                     <td className="w-8 text-end">
-                      {!readOnly && <button onClick={() => removeCash(c.id)} className="text-muted hover:text-danger" aria-label={t("delete")}>×</button>}
+                      {!readOnly && !c.source_id && <button onClick={() => removeCash(c.id)} className="text-muted hover:text-danger" aria-label={t("delete")}>×</button>}
                     </td>
                   </tr>
                 ))}

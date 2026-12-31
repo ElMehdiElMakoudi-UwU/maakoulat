@@ -46,15 +46,17 @@ export function useRepStore(): RepState {
 
 type NewOp = RepOp extends infer O ? (O extends RepOp ? Omit<O, "id" | "made_at" | "error"> : never) : never;
 
-/** Enregistre sur le téléphone puis tente l'envoi. Lève une erreur si le téléphone refuse l'écriture. */
-export function addOps(...ops: NewOp[]) {
+/** Enregistre sur le téléphone puis tente l'envoi. Lève une erreur si le téléphone refuse l'écriture. Rend les identifiants. */
+export function addOps(...ops: NewOp[]): string[] {
   const uid = localStorage.getItem(UID);
   if (!uid) throw new Error("no_account");
   const made_at = new Date().toISOString();
   const queue = read<RepOp[]>(queueKey(uid), []);
-  localStorage.setItem(queueKey(uid), JSON.stringify([...queue, ...ops.map((o) => ({ ...o, id: crypto.randomUUID(), made_at }))]));
+  const added = ops.map((o) => ({ ...o, id: crypto.randomUUID(), made_at }));
+  localStorage.setItem(queueKey(uid), JSON.stringify([...queue, ...added]));
   refresh();
   void sync();
+  return added.map((o) => o.id);
 }
 
 /** Retire une opération refusée par le serveur. */

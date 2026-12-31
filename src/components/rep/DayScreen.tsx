@@ -14,7 +14,7 @@ const localDay = (iso: string) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export default function DayScreen({ moves, clients, queue }: { moves: RepMove[]; clients: RepClient[]; queue: RepOp[] }) {
+export default function DayScreen({ moves, clients, queue, cash }: { moves: RepMove[]; clients: RepClient[]; queue: RepOp[]; cash?: number }) {
   const { t, lang } = useI18n();
   const [day, setDay] = useState(today());
   const list = moves.filter((m) => localDay(m.made_at) === day);
@@ -28,6 +28,12 @@ export default function DayScreen({ moves, clients, queue }: { moves: RepMove[];
         <h1 className="text-xl font-medium">{t("rep_day")}</h1>
         <input type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value || today())} aria-label={t("date")} className="input min-h-11 w-auto" />
       </div>
+      <a href="#/caisse" className="card mb-4 flex min-h-16 items-center gap-3 px-4 py-3">
+        <Icon name="payments" className="text-xl" />
+        <span className="flex-1"><span className="block font-medium">{t("cash_title")}</span><span className="text-sm text-muted">{t("cash_in_hand")}</span></span>
+        <span className="text-xl font-medium">{cash === undefined ? "—" : fmtMoney(cash, lang)}</span>
+        <Icon name="chevron_right" className="rtl:rotate-180" />
+      </a>
       <dl className="card mb-4 divide-y divide-border">
         {([["rep_sold", sum.sold], ["rep_cash", sum.cash], ["rep_new_debt", sum.newDebt]] as const).map(([k, v]) => (
           <div key={k} className="flex items-baseline justify-between px-4 py-3">
@@ -45,7 +51,7 @@ export default function DayScreen({ moves, clients, queue }: { moves: RepMove[];
               <li key={o.id} className="flex items-center gap-2 py-2">
                 <span className="flex-1 text-sm">
                   <span className="block font-medium">
-                    {o.type.startsWith("load") ? t("load_request") : <>{name(o.client_id)} · {t(o.type === "sale" ? "rep_sale" : o.type === "payment" ? "rep_payment" : o.type === "opening" ? "rep_opening" : "nav_clients")}</>}
+                    {o.type.startsWith("cash") ? t("cash_title") : o.type.startsWith("load") ? t("load_request") : <>{name(o.client_id)} · {t(o.type === "sale" ? "rep_sale" : o.type === "payment" ? "rep_payment" : o.type === "opening" ? "rep_opening" : "nav_clients")}</>}
                     {o.type === "sale" && ` ${fmtMoney(saleTotal(o.lines), lang)}`}{"amount" in o && ` ${fmtMoney(o.amount, lang)}`}
                   </span>
                   <span className="text-muted">{moveDate(o.made_at, lang)} · {t(`rep_err_${o.error}`)}</span>

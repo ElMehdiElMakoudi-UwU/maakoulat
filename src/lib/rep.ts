@@ -70,6 +70,65 @@ export interface RepLoad {
   unsent?: boolean;
 }
 
+export interface CashTrip {
+  trip_id: string;
+  trip_date: string;
+  closed: boolean;
+  collected: number; // encaissé chez les clients
+  handed: number; // remis ou versé
+  expenses: number;
+  balance: number; // devrait être en main à la fin de la tournée, reports compris
+}
+
+export interface CashSeller {
+  id: string;
+  name: string;
+  depot_manager: boolean;
+  held: number; // ses espèces chez le responsable du dépôt, pas encore à la banque
+  trips: CashTrip[]; // la plus récente d'abord
+}
+
+export interface Handover {
+  id: string;
+  seller_id: string;
+  seller: string;
+  status: "pending" | "confirmed" | "cancelled";
+  cash: number;
+  cheques: number;
+  got_cash: number | null;
+  got_cheques: number | null;
+  receiver: string | null; // null = le propriétaire
+  created_at: string;
+  unsent?: boolean;
+}
+
+export interface BankDeposit {
+  id: string;
+  day: string;
+  cancelled: boolean;
+  parts: { seller_id: string; seller: string; amount: number }[];
+  unsent?: boolean;
+}
+
+export interface SellerExpense {
+  id: string;
+  seller_id: string;
+  seller: string;
+  status: "pending" | "approved" | "refused" | "cancelled";
+  day: string;
+  label: string;
+  amount: number;
+  unsent?: boolean;
+}
+
+/** Réponse de cash_state() : le sien pour un vendeur, tout pour le responsable du dépôt et le propriétaire. */
+export interface CashState {
+  sellers: CashSeller[];
+  handovers: Handover[];
+  deposits: BankDeposit[];
+  expenses: SellerExpense[];
+}
+
 export interface LoadLine {
   product_id: string;
   quantity: number;
@@ -82,10 +141,11 @@ export interface RepSnapshot {
   discounts: { client_id: string; product_id: string; amount: number }[];
   clients: RepClient[];
   moves: RepMove[];
-  // trips, performance, stock, loads : absents tant que la dernière version de migration_vendeurs.sql n'a pas été exécutée.
+  // trips, performance, stock, loads, cash : absents tant que la dernière version de migration_vendeurs.sql n'a pas été exécutée.
   trips?: RepTrip[];
   stock?: RepStock[];
   loads?: RepLoad[];
+  cash?: CashState;
   load_sellers?: { id: string; name: string }[] | null; // responsable du dépôt seulement
   performance?: { month: string; ca: number; last_date: string | null; tiers: { threshold: number; bonus: number }[] };
 }
@@ -96,10 +156,15 @@ export type RepOp = { id: string; client_id: string; made_at: string; error?: st
   | { type: "opening"; amount: number }
   | { type: "payment"; amount: number }
   | { type: "sale"; paid: number; lines: RepLine[] }
-  // client_id vide pour les chargements
+  // client_id vide pour les chargements et la caisse
   | { type: "load_request"; lines: LoadLine[] }
   | { type: "load_cancel" | "load_refuse"; request_id: string }
   | { type: "load"; request_id?: string; seller_id: string; lines: LoadLine[] }
+  | { type: "cash_handover"; cash: number; cheques: number }
+  | { type: "cash_cancel"; request_id: string } // remise ou dépense
+  | { type: "cash_expense"; day: string; label: string; amount: number }
+  | { type: "cash_confirm"; request_id: string; cash: number; cheques: number }
+  | { type: "cash_deposit"; day: string; parts: { seller_id: string; amount: number }[] }
 );
 
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -175,6 +240,52 @@ export function applyLoads(s: RepSnapshot, queue: RepOp[]): { stock: RepStock[];
   return { stock: [...stock.values()], loads };
 }
 
+/** Écart d'une remise confirmée : reçu moins déclaré. */
+export const handoverGap = (h: Pick<Handover, "cash" | "cheques" | "got_cash" | "got_cheques">) =>
+  round2(Number(h.got_cash ?? 0) + Number(h.got_cheques ?? 0) - Number(h.cash) - Number(h.cheques));
+
+/** Caisse avec ce qui n'est pas encore envoyé. Un envoi refusé ne compte plus. */
+export function applyCash(s: RepSnapshot, queue: RepOp[]): CashState | null {
+  if (!s.cash) return null;
+  const st: CashState = structuredClone(s.cash);
+  // Une remise confirmée ou un versement compte dans la tournée la plus récente (exact après l'envoi).
+  const move = (sellerId: string, field: "collected" | "handed", amount: number) => {
+    const trip = st.sellers.find((x) => x.id === sellerId)?.trips[0];
+    if (!trip) return;
+    trip[field] = round2(trip[field] + amount);
+    trip.balance = round2(trip.balance + (field === "collected" ? amount : -amount));
+  };
+  for (const op of queue) {
+    if (op.error) continue;
+    if (op.type === "sale") move(s.seller.id, "collected", op.paid);
+    else if (op.type === "payment") move(s.seller.id, "collected", op.amount);
+    else if (op.type === "cash_handover")
+      st.handovers.unshift({ id: op.id, seller_id: s.seller.id, seller: s.seller.name, status: "pending", cash: op.cash, cheques: op.cheques, got_cash: null, got_cheques: null, receiver: null, created_at: op.made_at, unsent: true });
+    else if (op.type === "cash_expense")
+      st.expenses.unshift({ id: op.id, seller_id: s.seller.id, seller: s.seller.name, status: "pending", day: op.day, label: op.label, amount: op.amount, unsent: true });
+    else if (op.type === "cash_cancel" || op.type === "cash_confirm") {
+      const expense = st.expenses.find((x) => x.id === op.request_id);
+      if (expense) Object.assign(expense, { status: "cancelled", unsent: true });
+      const h = st.handovers.find((x) => x.id === op.request_id);
+      if (!h) continue;
+      h.unsent = true;
+      if (op.type === "cash_cancel") { h.status = "cancelled"; continue; }
+      Object.assign(h, { status: "confirmed", got_cash: op.cash, got_cheques: op.cheques, receiver: s.seller.name });
+      move(h.seller_id, "handed", op.cash + op.cheques);
+      const from = st.sellers.find((x) => x.id === h.seller_id);
+      if (from) from.held = round2(from.held + op.cash);
+    } else if (op.type === "cash_deposit") {
+      st.deposits.unshift({ id: op.id, day: op.day, cancelled: false, unsent: true, parts: op.parts.map((p) => ({ ...p, seller: st.sellers.find((x) => x.id === p.seller_id)?.name ?? "—" })) });
+      for (const p of op.parts) {
+        const from = st.sellers.find((x) => x.id === p.seller_id);
+        if (p.seller_id === s.seller.id) move(p.seller_id, "handed", p.amount);
+        else if (from) from.held = round2(from.held - p.amount);
+      }
+    }
+  }
+  return st;
+}
+
 export function totals(moves: Pick<RepMove, "type" | "total" | "paid">[]) {
   const sum = (f: (m: Pick<RepMove, "type" | "total" | "paid">) => number) => round2(moves.reduce((s, m) => s + f(m), 0));
   return {
@@ -204,6 +315,14 @@ export function tripSheet(trips: RepTrip[], id: string, depotManager: boolean) {
     remaining: previousCredit + salesTotal - cash.reduce((s, c) => s + cashAmount(c), 0),
     stockValue: rows.reduce((s, r) => s + r.dep * r.price, 0),
   };
+}
+
+/** Recherche par nom ou par numéro, quelle que soit l'écriture du numéro (06 12…, +212 6 12…). */
+export function matchClient(c: Pick<RepClient, "name" | "phone">, search: string): boolean {
+  const q = search.trim().toLowerCase();
+  if (!q || c.name.toLowerCase().includes(q)) return true;
+  const digits = (s: string) => s.replace(/\D/g, "").replace(/^(00)?212/, "").replace(/^0/, "");
+  return /^[\d\s+().-]+$/.test(q) && digits(c.phone ?? "").includes(digits(q));
 }
 
 /** 06 12 34 56 78 -> 212612345678 ; null si le numéro n'est pas exploitable. */

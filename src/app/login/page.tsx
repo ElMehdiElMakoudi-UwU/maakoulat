@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import LangToggle from "@/components/LangToggle";
@@ -10,7 +9,6 @@ import { COMPANY } from "@/lib/company";
 
 export default function LoginPage() {
   const { t } = useI18n();
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -27,8 +25,8 @@ export default function LoginPage() {
       setLoading(false);
       return;
     }
-    router.refresh();
-    router.push("/");
+    // Chargement complet : ouverte depuis /login, la page vendeur échapperait au service worker (hors ligne)
+    location.assign("/");
   }
 
   return (
