@@ -23,7 +23,7 @@ alter table app_secrets enable row level security;
 -- Liste blanche des clés de secret autorisées.
 create or replace function app_secret_key_ok(p_key text) returns boolean
 language sql immutable as $$
-  select p_key in ('gmail_app_password');
+  select p_key in ('gmail_app_password', 'gcal_ics_url');
 $$;
 
 -- ATTENTION : si ce fichier est relancé, relancer ensuite migration_vendeurs.sql,

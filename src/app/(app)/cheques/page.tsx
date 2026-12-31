@@ -13,6 +13,7 @@ import {
 } from "@/lib/chequePlanner";
 import { upcomingEcheances, type LoanEcheance } from "@/lib/loans";
 import type { BankLoan, Seller, Supplier, SupplierCheque, SupplierPayment } from "@/lib/types";
+import ChequeCalendar from "@/components/ChequeCalendar";
 import Icon from "@/components/Icon";
 import Loading from "@/components/Loading";
 import { confirmDialog } from "@/components/Feedback";
@@ -52,6 +53,8 @@ export default function ChequesPage() {
   const [cheques, setCheques] = useState<SupplierCheque[]>([]);
   const [loans, setLoans] = useState<BankLoan[]>([]);
   const [settings, setSettings] = useState<ChequePlannerSettings>(DEFAULT_PLANNER_SETTINGS);
+  // Chèques importés dont l'événement a disparu de Google Agenda ; null = agenda non connecté
+  const [orphans, setOrphans] = useState<Set<string> | null>(null);
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [startCash, setStartCash] = useState("0");
 
@@ -291,6 +294,9 @@ export default function ChequesPage() {
     await loadCheques();
   }
 
+  // L'agenda fait foi : une date changée ici serait remise à la synchronisation suivante
+  const fromCalendar = (c: SupplierCheque) => !!c.gcal_key && orphans !== null && !orphans.has(c.id);
+
   if (loading) return <Loading />;
 
   if (missingTable) {
@@ -329,6 +335,8 @@ export default function ChequesPage() {
           accent={atRisk.length ? "danger" : "success"}
         />
       </div>
+
+      <ChequeCalendar suppliers={suppliers} todayStr={todayStr} onSynced={loadCheques} onOrphans={setOrphans} />
 
       <div className="mb-5 grid gap-5 lg:grid-cols-2">
         {/* Planifier un chèque */}
@@ -620,10 +628,13 @@ export default function ChequesPage() {
                 return (
                   <tr key={c.id} className={c.status !== "pending" ? "opacity-60" : ""}>
                     <td className="px-4 py-2">
-                      {c.status === "pending" ? (
+                      {c.status === "pending" && !fromCalendar(c) ? (
                         <input type="date" className="input w-40" value={c.due_date} onChange={(e) => updateDate(c, e.target.value)} />
                       ) : (
                         <bdi dir="ltr">{fmtDate(c.due_date)}</bdi>
+                      )}
+                      {c.status === "pending" && fromCalendar(c) && (
+                        <div className="text-xs text-muted"><Icon name="calendar_month" /> {t("gcal_locked")}</div>
                       )}
                     </td>
                     <td className="px-4 py-2 font-medium">{supplierName.get(c.supplier_id) ?? "—"}</td>
@@ -640,14 +651,21 @@ export default function ChequesPage() {
                       ) : risky ? (
                         <div>
                           <span className="font-medium text-danger">{t("chq_status_risk")} ({fmtMoney(r!.short, lang)})</span>
-                          {moveTo && moveTo !== c.due_date && (
+                          {moveTo && moveTo !== c.due_date && (fromCalendar(c) ? (
+                            <div className="text-xs text-muted">{t("gcal_move_to")} <bdi dir="ltr">{fmtDate(moveTo)}</bdi></div>
+                          ) : (
                             <button onClick={() => updateDate(c, moveTo)} className="btn btn-text btn-sm">
                               {t("chq_move_to")} <bdi dir="ltr">{fmtDate(moveTo)}</bdi>
                             </button>
-                          )}
+                          ))}
                         </div>
                       ) : (
                         <span className="text-success">{t("chq_status_ok")}</span>
+                      )}
+                      {orphans?.has(c.id) && (
+                        <div className="text-xs font-medium text-danger" title={t("gcal_orphan_hint")}>
+                          <Icon name="warning" /> {t("gcal_orphan")}
+                        </div>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2 text-end">
@@ -661,7 +679,10 @@ export default function ChequesPage() {
                           </button>
                         </>
                       )}
-                      <button onClick={() => deleteCheque(c)} className="btn btn-text btn-sm text-danger">{t("delete")}</button>
+                      {/* Supprimé ici, un chèque de l'agenda reviendrait : on l'annule, ou on supprime l'événement */}
+                      {!fromCalendar(c) && (
+                        <button onClick={() => deleteCheque(c)} className="btn btn-text btn-sm text-danger">{t("delete")}</button>
+                      )}
                     </td>
                   </tr>
                 );
