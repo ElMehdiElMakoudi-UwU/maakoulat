@@ -14,7 +14,9 @@ import Loading from "@/components/Loading";
 import ThemeToggle from "@/components/ThemeToggle";
 import ClientScreen, { NewClient } from "@/components/rep/ClientScreen";
 import DayScreen from "@/components/rep/DayScreen";
+import GoalsScreen from "@/components/rep/GoalsScreen";
 import SaleForm from "@/components/rep/SaleForm";
+import TripsScreen from "@/components/rep/TripsScreen";
 
 // Une seule page, écrans dans l'ancre (#/c/…) : tout s'ouvre sans internet.
 const useHash = () =>
@@ -25,6 +27,8 @@ const useHash = () =>
 const TABS: { href: string; key: string; icon: IconName }[] = [
   { href: "#/", key: "nav_clients", icon: "group" },
   { href: "#/jour", key: "rep_day", icon: "receipt_long" },
+  { href: "#/tournees", key: "rep_trips", icon: "airport_shuttle" },
+  { href: "#/objectifs", key: "rep_goals", icon: "monitoring" },
   { href: "#/compte", key: "rep_account", icon: "person" },
 ];
 
@@ -54,9 +58,11 @@ export default function RepApp() {
   else if (client) body = <ClientScreen key={client.id} client={client} moves={view.moves.filter((m) => m.client_id === client.id)} />;
   else if (screen === "nouveau") body = <NewClient />;
   else if (screen === "jour") body = <DayScreen moves={view.moves} clients={view.clients} queue={store.queue} />;
+  else if (screen === "tournees") body = <TripsScreen key={id} snapshot={store.snapshot} id={id} />;
+  else if (screen === "objectifs") body = <GoalsScreen perf={store.snapshot.performance} />;
   else body = <Clients clients={view.clients} />;
 
-  const tab = screen === "jour" || screen === "compte" ? `#/${screen}` : "#/";
+  const tab = ["jour", "tournees", "objectifs", "compte"].includes(screen) ? `#/${screen}` : "#/";
   return (
     <div className="mx-auto min-h-screen max-w-xl pb-24">
       <header className="sticky top-0 z-20 flex items-center gap-2 bg-background px-4 py-2">

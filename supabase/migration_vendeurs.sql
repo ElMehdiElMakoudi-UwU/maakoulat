@@ -141,6 +141,7 @@ declare
   v_at timestamptz;
   v_total numeric;
   v_new boolean;
+  v_month date := date_trunc('month', now() at time zone 'Africa/Casablanca')::date;
 begin
   select * into me from sellers where id = my_seller_id();
   if me.id is null then raise exception 'not_a_rep'; end if;
@@ -213,8 +214,39 @@ begin
 
   return jsonb_build_object(
     'results', res,
-    'seller', jsonb_build_object('id', me.id, 'name', me.name),
+    'seller', jsonb_build_object('id', me.id, 'name', me.name, 'depot_manager', me.depot_manager),
     'category_order', (select value from app_settings where key = 'category_order'),
+    -- Mêmes chiffres que la page Paie : CA HT des ventes officielles et paliers du mois.
+    'performance', (select jsonb_build_object(
+        'month', to_char(v_month, 'YYYY-MM'), 'ca', coalesce(sum(s.quantity * s.sale_price), 0), 'last_date', max(s.sale_date),
+        'tiers', (select coalesce(jsonb_agg(jsonb_build_object('threshold', b.threshold, 'bonus', b.bonus) order by b.threshold), '[]')
+          from seller_bonus_tiers b where b.seller_id = me.id and b.month = to_char(v_month, 'YYYY-MM')))
+      from sales s where s.seller_id = me.id and s.sale_date >= v_month and s.sale_date < v_month + interval '1 month'),
+    -- Totaux de toutes ses tournées (le reste dû se calcule depuis le début), fiche des plus récentes.
+    -- shortcut: 15 fiches gardées sur le téléphone, charger à la demande s'il en faut de plus anciennes.
+    'trips', (select coalesce(jsonb_agg(jsonb_build_object(
+        'id', t.id, 'trip_date', t.trip_date, 'closed', t.closed, 'sales_total', t.sales_total,
+        'cash_total', t.cash_total, 'credit_adjust', t.credit_adjust,
+        'sheet', case when t.n <= 15 then jsonb_build_object(
+          'columns', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'trip_id', c.trip_id, 'kind', c.kind,
+              'label', c.label, 'target_trip_id', c.target_trip_id) order by c.sort_order, c.created_at), '[]')
+            from seller_trip_columns c where t.id in (c.trip_id, c.target_trip_id)),
+          'cash', (select coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'kind', h.kind, 'label', h.label,
+              'quantity', h.quantity, 'unit_amount', h.unit_amount, 'amount', h.amount) order by h.created_at), '[]')
+            from seller_trip_cash h where h.trip_id = t.id),
+          -- Même prix que la page Tournées : figé à la clôture, sinon prix actuel.
+          'lines', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'category', p.category,
+              'sort_order', p.sort_order, 'in_car', coalesce(l.in_car, 0), 'returned', l.returned,
+              'price', case when t.closed and l.id is not null then l.unit_price else seller_price_ttc(p, me.kind) end,
+              'qty', coalesce(q.qty, '{}'))), '[]')
+            from products p
+            left join seller_trip_lines l on l.product_id = p.id and l.trip_id = t.id
+            left join (select x.product_id, jsonb_object_agg(x.column_id, x.quantity) qty
+              from seller_trip_cells x join seller_trip_columns c on c.id = x.column_id
+              where t.id in (c.trip_id, c.target_trip_id) group by 1) q on q.product_id = p.id
+            where (l.id is not null or q.qty is not null) and lower(trim(coalesce(p.category, ''))) <> 'traiteur')) end
+      ) order by t.trip_date desc), '[]')
+      from (select x.*, row_number() over (order by x.trip_date desc) n from seller_trips x where x.seller_id = me.id) t),
     'products', (select coalesce(jsonb_agg(jsonb_build_object(
         'id', p.id, 'name', p.name, 'name_fr', p.name_fr, 'category', p.category, 'unit', p.unit,
         'sort_order', p.sort_order, 'price', round(seller_price_ttc(p, me.kind), 2))), '[]')

@@ -1850,6 +1850,29 @@ export const DICT: Dict = {
   ci_include: { fr: "Importer", ar: "استيراد" },
   ci_all: { fr: "Tout sélectionner", ar: "تحديد الكل" },
   ci_done: { fr: "clients importés.", ar: "زبناء مستوردون." },
+
+  // Objectifs du vendeur
+  rep_goals: { fr: "Objectifs", ar: "الأهداف" },
+  rep_goals_missing: { fr: "Vos chiffres ne sont pas encore disponibles. Synchronisez ou demandez à votre responsable.", ar: "أرقامك غير متوفرة بعد. قم بالمزامنة أو اسأل المسؤول." },
+  rep_ca: { fr: "Mon CA (HT)", ar: "رقم معاملاتي (دون ضريبة)" },
+  rep_ca_until: { fr: "Compté jusqu'au {date}, d'après les tournées clôturées.", ar: "محسوب إلى غاية {date} حسب الجولات المغلقة." },
+  rep_ca_none: { fr: "Aucune tournée clôturée ce mois-ci pour l'instant.", ar: "لا توجد جولة مغلقة هذا الشهر حتى الآن." },
+  rep_bonus: { fr: "Prime atteinte", ar: "المكافأة المحققة" },
+  rep_next_goal: { fr: "Encore {amount} de CA pour une prime de {bonus}", ar: "باقي {amount} من رقم المعاملات لمكافأة {bonus}" },
+  rep_top_goal: { fr: "Vous avez atteint l'objectif le plus haut du mois.", ar: "لقد حققت أعلى هدف لهذا الشهر." },
+  rep_no_goals: { fr: "Vos objectifs de ce mois ne sont pas encore fixés.", ar: "لم تحدد أهدافك لهذا الشهر بعد." },
+  rep_goals_rule: { fr: "Seule la prime du plus haut objectif atteint est payée.", ar: "تؤدى فقط مكافأة أعلى هدف محقق." },
+  rep_goal: { fr: "Objectif", ar: "الهدف" },
+  rep_goal_reached: { fr: "atteint", ar: "محقق" },
+  rep_trips: { fr: "Tournées", ar: "الجولات" },
+  rep_trips_missing: { fr: "Vos tournées ne sont pas encore disponibles. Synchronisez ou demandez à votre responsable.", ar: "جولاتك غير متوفرة بعد. قم بالمزامنة أو اسأل المسؤول." },
+  rep_trips_none: { fr: "Aucune tournée pour l'instant.", ar: "لا توجد جولة حتى الآن." },
+  rep_trips_recent: { fr: "Vos 15 dernières tournées.", ar: "آخر 15 جولة لك." },
+  rep_trip_of: { fr: "Tournée du {date}", ar: "جولة {date}" },
+  rep_trip_open: { fr: "En cours", ar: "جارية" },
+  rep_trip_closed: { fr: "Clôturée", ar: "مغلقة" },
+  rep_trip_empty: { fr: "Aucun produit sur cette fiche.", ar: "لا يوجد أي منتج في هذه الورقة." },
+  rep_trip_draft: { fr: "Tournée en cours : les chiffres peuvent encore changer.", ar: "الجولة جارية: الأرقام قابلة للتغيير." },
 };
 
 interface I18nCtx {

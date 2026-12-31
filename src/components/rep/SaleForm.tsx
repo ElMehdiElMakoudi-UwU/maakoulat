@@ -61,7 +61,7 @@ export default function SaleForm({ client, snapshot }: { client: RepClient; snap
     <form onSubmit={submit} className="pb-44">
       <BackLink href={`#/c/${client.id}`}>{t("rep_new_sale")} · {client.name}</BackLink>
       <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="input mb-3 min-h-11" />
-      <ul className="card divide-y divide-border">
+      <ul className="card divide-y divide-border overflow-hidden">
         {visible.map((p, i) => (
           <li key={p.id}>
             {p.category && p.category !== visible[i - 1]?.category && (

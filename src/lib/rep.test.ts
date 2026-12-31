@@ -1,7 +1,7 @@
 // node --test --experimental-strip-types src/lib/rep.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyQueue, clientPrice, saleTotal, totals, whatsappNumber, type RepOp, type RepSnapshot } from "./rep.ts";
+import { applyQueue, clientPrice, saleTotal, totals, tripSheet, whatsappNumber, type RepOp, type RepSnapshot, type RepTrip } from "./rep.ts";
 
 const snap: RepSnapshot = {
   seller: { id: "s", name: "Hamza" }, category_order: null,
@@ -43,4 +43,29 @@ test("numéros WhatsApp", () => {
   assert.equal(whatsappNumber("00212612345678"), "212612345678");
   assert.equal(whatsappNumber("123"), null);
   assert.equal(whatsappNumber(null), null);
+});
+
+test("fiche de tournée : départ, vendu, reste dû, et colonne reçue ignorée si le chargement est saisi", () => {
+  const head = { closed: true, sales_total: 0, cash_total: 0, credit_adjust: 0 };
+  const trips: RepTrip[] = [
+    { ...head, id: "old", trip_date: "2026-12-10", sales_total: 1000, cash_total: 900, credit_adjust: 50, sheet: null },
+    { ...head, id: "t", trip_date: "2026-12-17", sheet: {
+      columns: [
+        { id: "in", trip_id: "t", kind: "in", label: "Chargement", target_trip_id: null },
+        { id: "out", trip_id: "t", kind: "out_client", label: "Client", target_trip_id: null },
+        { id: "rec", trip_id: "hamza", kind: "out_seller", label: "Hamza", target_trip_id: "t" },
+      ],
+      cash: [{ id: "k", kind: "discount", label: "", quantity: 2, unit_amount: 5, amount: 0 }],
+      lines: [
+        { id: "p", name: "Tortilla", category: null, sort_order: 0, price: 10, in_car: 5, returned: 8, qty: { in: 20, out: 3, rec: 19 } },
+        { id: "q", name: "Vide", category: null, sort_order: 1, price: 10, in_car: 0, returned: null, qty: {} },
+      ],
+    } },
+  ];
+  const s = tripSheet(trips, "t", false)!;
+  assert.equal(s.rows.length, 1);
+  assert.deepEqual([s.rows[0].dep, s.rows[0].sold, s.salesTotal, s.stockValue], [22, 14, 140, 220]);
+  assert.deepEqual([s.previousCredit, s.remaining], [150, 280]);
+  assert.equal(tripSheet(trips, "t", true)!.rows[0].dep, 41); // responsable du dépôt : la colonne reçue compte
+  assert.equal(tripSheet(trips, "old", false), null);
 });

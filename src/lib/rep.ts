@@ -1,4 +1,5 @@
 import type { Lang } from "./i18n";
+import { balances, cashAmount, colSign, departure, isReceivedCheckOnly, sold, type SellerTrip, type TripCash, type TripColumn } from "./trips.ts";
 
 // Espace vendeur : données gardées sur le téléphone et opérations en attente
 // (voir rep_sync dans supabase/migration_vendeurs.sql).
@@ -40,13 +41,25 @@ export interface RepMove {
   pending?: boolean;
 }
 
+export interface RepTrip extends Omit<SellerTrip, "seller_id"> {
+  // null pour les tournées trop anciennes : seuls les totaux servent, pour le reste dû.
+  sheet: {
+    columns: Omit<TripColumn, "sort_order">[];
+    cash: Omit<TripCash, "trip_id">[];
+    lines: { id: string; name: string; category: string | null; sort_order: number; price: number; in_car: number; returned: number | null; qty: Record<string, number> }[];
+  } | null;
+}
+
 export interface RepSnapshot {
-  seller: { id: string; name: string };
+  seller: { id: string; name: string; depot_manager?: boolean };
   category_order: string | null;
   products: RepProduct[];
   discounts: { client_id: string; product_id: string; amount: number }[];
   clients: RepClient[];
   moves: RepMove[];
+  // trips, performance : absents tant que la dernière version de migration_vendeurs.sql n'a pas été exécutée.
+  trips?: RepTrip[];
+  performance?: { month: string; ca: number; last_date: string | null; tiers: { threshold: number; bonus: number }[] };
 }
 
 export type RepOp = { id: string; client_id: string; made_at: string; error?: string } & (
@@ -104,6 +117,28 @@ export function totals(moves: Pick<RepMove, "type" | "total" | "paid">[]) {
     sold: sum((m) => m.total),
     cash: sum((m) => m.paid),
     newDebt: sum((m) => (m.type === "sale" ? m.total - m.paid : 0)),
+  };
+}
+
+/** Fiche de sortie et fiche de calcul d'une tournée : mêmes chiffres que la page Tournées du propriétaire. */
+export function tripSheet(trips: RepTrip[], id: string, depotManager: boolean) {
+  const trip = trips.find((x) => x.id === id);
+  if (!trip?.sheet) return null;
+  const { columns, cash, lines } = trip.sheet;
+  const checkOnly = isReceivedCheckOnly(columns, id, depotManager, (c) => lines.some((l) => Number(l.qty[c.id] ?? 0) !== 0));
+  const signed = columns.map((c) => ({ ...c, sign: colSign(c, id, checkOnly) })).filter((c) => c.sign !== 0);
+  const rows = lines.map((l) => {
+    const moves = signed.map((c) => ({ label: c.label, sign: c.sign, qty: Number(l.qty[c.id] ?? 0) }));
+    const dep = departure(Number(l.in_car), moves);
+    const v = sold(dep, l.returned);
+    return { ...l, moves: moves.filter((m) => m.qty !== 0), dep, sold: v, total: (v ?? 0) * l.price };
+  }).filter((r) => r.dep !== 0 || r.returned !== null || r.in_car !== 0);
+  const salesTotal = rows.reduce((s, r) => s + r.total, 0);
+  const previousCredit = balances(trips).get(id)!.before;
+  return {
+    trip, rows, cash, salesTotal, previousCredit,
+    remaining: previousCredit + salesTotal - cash.reduce((s, c) => s + cashAmount(c), 0),
+    stockValue: rows.reduce((s, r) => s + r.dep * r.price, 0),
   };
 }
 
