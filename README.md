@@ -31,7 +31,7 @@ cp .env.local.example .env.local
 
 ### Chèques depuis Google Agenda
 
-Exécutez [`supabase/migration_gcal.sql`](supabase/migration_gcal.sql), puis page **Chèques → Google Agenda** : collez l'« adresse secrète au format iCal » de l'agenda (paramètres Google Agenda, sur ordinateur). Les événements « Nom - montant » deviennent des chèques fournisseurs à chaque ouverture de la page. Lecture seule : rien n'est écrit dans l'agenda.
+Exécutez [`supabase/migration_gcal.sql`](supabase/migration_gcal.sql), puis page **Chèques → Google Agenda** : collez l'« adresse secrète au format iCal » de l'agenda (paramètres Google Agenda, sur ordinateur). Les événements « Nom - montant » deviennent des chèques fournisseurs à chaque ouverture de cette page ou du tableau de bord. Lecture seule : rien n'est écrit dans l'agenda.
 
 ### Envoi des bons de commande par email (Gmail)
 

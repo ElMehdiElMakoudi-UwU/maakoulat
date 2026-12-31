@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SupplierCheque } from "./types";
 
 // Chèques fournisseurs notés dans Google Agenda : « FC - 20974,00 » le jour du chèque.
@@ -17,6 +18,12 @@ export interface GcalSettings {
   since: string;
   /** Nom écrit dans l'agenda (labelKey) → id du fournisseur, ou IGNORED */
   labels: Record<string, string>;
+}
+
+/** Réponse de /api/google-calendar quand l'agenda est connecté */
+export interface CalendarFeed {
+  settings: GcalSettings;
+  events: CalendarEvent[];
 }
 
 export const labelKey = (label: string) =>
@@ -116,5 +123,23 @@ export function planSync(
   plan.orphans = cheques
     .filter((c) => c.status === "pending" && c.gcal_key && c.due_date >= today && !tracked.has(c.id))
     .map((c) => c.id);
+  return plan;
+}
+
+/** Enregistre l'état de l'agenda dans supplier_cheques */
+export async function applyCalendar(
+  supabase: SupabaseClient, feed: CalendarFeed, suppliers: { id: string }[], today: string
+): Promise<SyncPlan> {
+  const { data, error } = await supabase.from("supplier_cheques").select("*");
+  if (error) throw error;
+  const plan = planSync(feed.events, data as SupplierCheque[], feed.settings, new Set(suppliers.map((s) => s.id)), today);
+  const results = await Promise.all([
+    ...plan.updates.map((u) => supabase.from("supplier_cheques").update(u.patch).eq("id", u.id)),
+    ...(plan.inserts.length
+      ? [supabase.from("supplier_cheques").upsert(plan.inserts, { onConflict: "gcal_key", ignoreDuplicates: true })]
+      : []),
+  ]);
+  const failed = results.find((r) => r.error);
+  if (failed) throw failed.error;
   return plan;
 }

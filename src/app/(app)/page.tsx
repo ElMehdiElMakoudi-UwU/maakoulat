@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import ChequeWeek from "@/components/ChequeWeek";
 import CountUp from "@/components/CountUp";
 import TripSalesChart, { type TripSales } from "@/components/TripSalesChart";
 import { createClient } from "@/lib/supabase/client";
@@ -288,6 +289,7 @@ export default function DashboardPage() {
               <div className="text-sm text-muted">{t("margin")}</div>
               <div className="mt-2 text-xl font-medium sm:text-2xl">{fmtPct(totals.margin, lang)}</div>
             </div>
+            <ChequeWeek />
           </div>
 
           <div className="mb-5 grid gap-5 lg:grid-cols-3">

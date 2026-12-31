@@ -708,6 +708,9 @@ export const DICT: Dict = {
   // Chèques fournisseurs (planification)
   nav_cheques: { fr: "Chèques", ar: "الشيكات" },
   // ---- Chèques depuis Google Agenda ----
+  chq_week: { fr: "Chèques des 7 prochains jours", ar: "شيكات الأيام السبعة القادمة" },
+  chq_week_none: { fr: "Aucun chèque sur cette période", ar: "لا توجد شيكات في هذه الفترة" },
+  gcal_check: { fr: "Agenda à vérifier : des chèques peuvent manquer", ar: "يجب التحقق من التقويم: قد تنقص بعض الشيكات" },
   gcal_title: { fr: "Google Agenda", ar: "تقويم Google" },
   gcal_intro: {
     fr: "Vos chèques notés dans Google Agenda (« FC - 20974,00 ») sont ajoutés ici et suivent les changements de l'agenda. L'application lit l'agenda, elle n'y écrit rien.",
