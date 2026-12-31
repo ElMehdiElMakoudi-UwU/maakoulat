@@ -35,6 +35,7 @@ export default function MoveRow({ move: m, clientName }: { move: RepMove; client
               <span className="whitespace-nowrap">{fmtNum(l.quantity, lang)} × {fmtMoney(l.unit_price, lang)}</span>
             </li>
           ))}
+          <li><a href={`#/recu/${m.id}`} className="btn btn-outline btn-sm mt-2"><Icon name="receipt_long" /> {t("rep_receipt")}</a></li>
         </ul>
       </details>
     </li>

@@ -206,6 +206,14 @@ export function tripSheet(trips: RepTrip[], id: string, depotManager: boolean) {
   };
 }
 
+/** Recherche par nom ou par numéro, quelle que soit l'écriture du numéro (06 12…, +212 6 12…). */
+export function matchClient(c: Pick<RepClient, "name" | "phone">, search: string): boolean {
+  const q = search.trim().toLowerCase();
+  if (!q || c.name.toLowerCase().includes(q)) return true;
+  const digits = (s: string) => s.replace(/\D/g, "").replace(/^(00)?212/, "").replace(/^0/, "");
+  return /^[\d\s+().-]+$/.test(q) && digits(c.phone ?? "").includes(digits(q));
+}
+
 /** 06 12 34 56 78 -> 212612345678 ; null si le numéro n'est pas exploitable. */
 export function whatsappNumber(phone: string | null): string | null {
   const d = (phone ?? "").replace(/\D/g, "").replace(/^00/, "").replace(/^2120/, "212");

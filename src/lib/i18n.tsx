@@ -1781,13 +1781,11 @@ export const DICT: Dict = {
   rep_amount: { fr: "Montant reçu (DH)", ar: "المبلغ المستلم (درهم)" },
   rep_collect_confirm: { fr: "Encaisser {amount} de {name} ?", ar: "استلام {amount} من {name}؟" },
   rep_too_much: { fr: "Le montant dépasse ce que le client doit.", ar: "المبلغ أكبر من دين الزبون." },
-  rep_paid_now: { fr: "Payé maintenant (DH)", ar: "المدفوع الآن (درهم)" },
   rep_all_paid: { fr: "Tout payé", ar: "مدفوع كله" },
   rep_all_credit: { fr: "Tout à crédit", ar: "كله دين" },
   rep_paid_more: { fr: "Le montant payé dépasse le total de la vente.", ar: "المبلغ المدفوع أكبر من مجموع البيع." },
   rep_rest: { fr: "Reste à crédit", ar: "الباقي دين" },
   rep_validate: { fr: "Valider la vente", ar: "تأكيد البيع" },
-  rep_sale_confirm: { fr: "{name}\nTotal : {total}\nPayé : {paid}\nCrédit : {rest}", ar: "{name}\nالمجموع: {total}\nالمدفوع: {paid}\nالدين: {rest}" },
   rep_sale_saved: { fr: "Vente enregistrée.", ar: "تم تسجيل البيع." },
   rep_payment_saved: { fr: "Paiement enregistré.", ar: "تم تسجيل الأداء." },
   rep_not_saved: { fr: "Rien n'a été enregistré : la mémoire du téléphone est pleine ou bloquée.", ar: "لم يتم التسجيل: ذاكرة الهاتف ممتلئة أو محظورة." },
@@ -1913,6 +1911,13 @@ export const DICT: Dict = {
   load_done: { fr: "Chargement enregistré.", ar: "تم تسجيل الشحن." },
   load_sent: { fr: "Demande enregistrée.", ar: "تم تسجيل الطلب." },
   trip_new_load: { fr: "Un chargement vient d'être ajouté à cette tournée. Vérifiez les quantités puis enregistrez à nouveau.", ar: "تمت إضافة شحن إلى هذه الجولة. راجع الكميات ثم احفظ من جديد." },
+  rep_search_client: { fr: "Nom ou téléphone", ar: "الاسم أو الهاتف" },
+  rep_to_pay: { fr: "Enregistrer la vente", ar: "تسجيل البيع" },
+  rep_receipt: { fr: "Reçu", ar: "وصل" },
+  rep_receipt_send: { fr: "Envoyer le reçu sur WhatsApp", ar: "إرسال الوصل عبر واتساب" },
+  rep_receipt_image: { fr: "Partager le reçu en image", ar: "مشاركة الوصل كصورة" },
+  rep_received: { fr: "Montant reçu", ar: "المبلغ المستلم" },
+  rep_credit_at: { fr: "Crédit total au {date}", ar: "مجموع الدين بتاريخ {date}" },
 };
 
 interface I18nCtx {
