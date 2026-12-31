@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import LoadRequests from "@/components/LoadRequests";
 import TripPrint from "@/components/TripPrint";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
@@ -317,6 +318,22 @@ export default function TourneesPage() {
   async function save(): Promise<boolean> {
     if (!trip) return false;
     setBusy(true);
+    // Chargement ajouté depuis l'ouverture de la page (demande acceptée) : sans lui, vendu et CA seraient faux
+    const { data: now, error: nowError } = await supabase.from("seller_trip_columns").select("*")
+      .or(`trip_id.eq.${trip.id},target_trip_id.eq.${trip.id}`).order("sort_order").order("created_at");
+    const added = ((now as TripColumn[]) ?? []).filter((c) => !columns.some((x) => x.id === c.id));
+    if (nowError || added.length) {
+      const { data: newCells, error: cellsError } = added.length
+        ? await supabase.from("seller_trip_cells").select("*").in("column_id", added.map((c) => c.id)) : { data: [], error: null };
+      setBusy(false);
+      if (nowError || cellsError) { setMsg((nowError ?? cellsError)!.message); return false; }
+      const grid: Record<string, Grid> = Object.fromEntries(added.map((c) => [c.id, {}]));
+      for (const c of newCells as { column_id: string; product_id: string; quantity: number }[]) grid[c.column_id][c.product_id] = String(Number(c.quantity));
+      setColumns((cs) => [...cs, ...added]);
+      setCells((g) => ({ ...g, ...grid }));
+      setMsg(t("trip_new_load"));
+      return false;
+    }
     const lines = rows.filter((r) => r.filled).map((r) => ({
       trip_id: trip.id, product_id: r.p.id, unit_price: Math.round(r.price * 100) / 100,
       in_car: num(inCar[r.p.id]), returned: r.back,
@@ -411,6 +428,8 @@ export default function TourneesPage() {
         <h1 className="page-title">{t("trip_title")}</h1>
         <p className="text-sm text-muted">{t("trip_hint")}</p>
       </div>
+
+      <LoadRequests sellers={sellers} products={products} onLoaded={() => { if (!dirty) void loadTrips(tripId).then(loadTrip); }} />
 
       {/* Vendeur + tournée */}
       <div className="card mb-3 flex flex-wrap items-end gap-3 p-4">

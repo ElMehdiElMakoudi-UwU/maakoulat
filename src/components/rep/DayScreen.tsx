@@ -45,7 +45,7 @@ export default function DayScreen({ moves, clients, queue }: { moves: RepMove[];
               <li key={o.id} className="flex items-center gap-2 py-2">
                 <span className="flex-1 text-sm">
                   <span className="block font-medium">
-                    {name(o.client_id)} · {t(o.type === "sale" ? "rep_sale" : o.type === "payment" ? "rep_payment" : o.type === "opening" ? "rep_opening" : "nav_clients")}
+                    {o.type.startsWith("load") ? t("load_request") : <>{name(o.client_id)} · {t(o.type === "sale" ? "rep_sale" : o.type === "payment" ? "rep_payment" : o.type === "opening" ? "rep_opening" : "nav_clients")}</>}
                     {o.type === "sale" && ` ${fmtMoney(saleTotal(o.lines), lang)}`}{"amount" in o && ` ${fmtMoney(o.amount, lang)}`}
                   </span>
                   <span className="text-muted">{moveDate(o.made_at, lang)} · {t(`rep_err_${o.error}`)}</span>

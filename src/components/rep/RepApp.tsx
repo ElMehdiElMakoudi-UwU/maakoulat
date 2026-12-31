@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/lib/i18n";
 import { COMPANY } from "@/lib/company";
 import { fmtMoney } from "@/lib/format";
-import { applyQueue, moveDate, type RepClient } from "@/lib/rep";
+import { applyLoads, applyQueue, moveDate, type RepClient } from "@/lib/rep";
 import { installOffline, signOut, startSync, sync, useRepStore, type RepState } from "@/lib/repStore";
 import Feedback, { notify } from "@/components/Feedback";
 import Icon, { type IconName } from "@/components/Icon";
@@ -16,6 +16,7 @@ import ClientScreen, { NewClient } from "@/components/rep/ClientScreen";
 import DayScreen from "@/components/rep/DayScreen";
 import GoalsScreen from "@/components/rep/GoalsScreen";
 import SaleForm from "@/components/rep/SaleForm";
+import StockScreen from "@/components/rep/StockScreen";
 import TripsScreen from "@/components/rep/TripsScreen";
 
 // Une seule page, écrans dans l'ancre (#/c/…) : tout s'ouvre sans internet.
@@ -27,9 +28,9 @@ const useHash = () =>
 const TABS: { href: string; key: string; icon: IconName }[] = [
   { href: "#/", key: "nav_clients", icon: "group" },
   { href: "#/jour", key: "rep_day", icon: "receipt_long" },
+  { href: "#/stock", key: "rep_stock", icon: "warehouse" },
   { href: "#/tournees", key: "rep_trips", icon: "airport_shuttle" },
   { href: "#/objectifs", key: "rep_goals", icon: "monitoring" },
-  { href: "#/compte", key: "rep_account", icon: "person" },
 ];
 
 export default function RepApp() {
@@ -58,11 +59,15 @@ export default function RepApp() {
   else if (client) body = <ClientScreen key={client.id} client={client} moves={view.moves.filter((m) => m.client_id === client.id)} />;
   else if (screen === "nouveau") body = <NewClient />;
   else if (screen === "jour") body = <DayScreen moves={view.moves} clients={view.clients} queue={store.queue} />;
+  else if (screen === "stock") body = <StockScreen key={id} snapshot={store.snapshot} queue={store.queue} id={id} />;
   else if (screen === "tournees") body = <TripsScreen key={id} snapshot={store.snapshot} id={id} />;
   else if (screen === "objectifs") body = <GoalsScreen perf={store.snapshot.performance} />;
   else body = <Clients clients={view.clients} />;
 
-  const tab = ["jour", "tournees", "objectifs", "compte"].includes(screen) ? `#/${screen}` : "#/";
+  const tab = ["jour", "stock", "tournees", "objectifs", "compte"].includes(screen) ? `#/${screen}` : "#/";
+  const form = sub === "vente" || (screen === "stock" && !!id); // un bouton occupe déjà le bas de l'écran
+  // Demandes auxquelles le responsable du dépôt doit répondre
+  const waiting = store.snapshot?.seller.depot_manager ? applyLoads(store.snapshot, store.queue).loads.filter((l) => l.status === "pending").length : 0;
   return (
     <div className="mx-auto min-h-screen max-w-xl pb-24">
       <header className="sticky top-0 z-20 flex items-center gap-2 bg-background px-4 py-2">
@@ -70,6 +75,7 @@ export default function RepApp() {
         <img src={COMPANY.logoPath} alt="" className="h-9 w-12 rounded-lg bg-white object-contain" />
         <span className="flex-1 truncate font-medium">{store.snapshot?.seller.name ?? t("appName")}</span>
         <SyncChip store={store} />
+        <a href="#/compte" aria-label={t("rep_account")} aria-current={tab === "#/compte" ? "page" : undefined} className="icon-btn h-11 w-11 text-xl"><Icon name="person" /></a>
       </header>
       <main className="px-4 pt-2">
         {store.status === "signed_out" && (
@@ -82,14 +88,17 @@ export default function RepApp() {
         {store.status === "no_access" && <p className="card mb-4 p-4">{t("rep_no_access")}</p>}
         {body}
       </main>
-      {sub !== "vente" && (
+      {!form && (
         <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]">
           <div className="mx-auto flex max-w-xl">
             {TABS.map((x) => (
               <a key={x.href} href={x.href} aria-current={tab === x.href ? "page" : undefined}
                 className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium ${tab === x.href ? "" : "text-muted"}`}>
-                <span className={`flex h-8 w-16 items-center justify-center rounded-full text-xl ${tab === x.href ? "bg-primary-container text-on-primary-container" : ""}`}>
+                <span className={`relative flex h-8 w-16 items-center justify-center rounded-full text-xl ${tab === x.href ? "bg-primary-container text-on-primary-container" : ""}`}>
                   <Icon name={x.icon} />
+                  {x.href === "#/stock" && waiting > 0 && (
+                    <span className="absolute end-2 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs text-primary-fg" aria-label={`${waiting} ${t("load_waiting")}`}>{waiting}</span>
+                  )}
                 </span>
                 {t(x.key)}
               </a>

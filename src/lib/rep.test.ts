@@ -1,7 +1,7 @@
 // node --test --experimental-strip-types src/lib/rep.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyQueue, clientPrice, saleTotal, totals, tripSheet, whatsappNumber, type RepOp, type RepSnapshot, type RepTrip } from "./rep.ts";
+import { applyLoads, applyQueue, clientPrice, saleTotal, totals, tripSheet, whatsappNumber, type RepOp, type RepSnapshot, type RepTrip } from "./rep.ts";
 
 const snap: RepSnapshot = {
   seller: { id: "s", name: "Hamza" }, category_order: null,
@@ -68,4 +68,21 @@ test("fiche de tournée : départ, vendu, reste dû, et colonne reçue ignorée 
   assert.deepEqual([s.previousCredit, s.remaining], [150, 280]);
   assert.equal(tripSheet(trips, "t", true)!.rows[0].dep, 41); // responsable du dépôt : la colonne reçue compte
   assert.equal(tripSheet(trips, "old", false), null);
+});
+
+test("stock et demandes : ce qui n'est pas encore envoyé compte, ce qui est refusé non", () => {
+  const load = { id: "r", seller_id: "m", seller: "Mohammed", status: "pending" as const, created_at: at, lines: [] };
+  const s: RepSnapshot = { ...snap, loads: [load], stock: [{ product_id: "p", name: "Tortilla", category: null, sort_order: 0, loaded: 20, sold: 2, quantity: 18 }] };
+  const base = { client_id: "", made_at: at };
+  const lines = [{ product_id: "p", quantity: 5 }];
+  const r = applyLoads(s, [
+    { ...base, type: "sale", id: "1", paid: 0, lines: [{ product_id: "p", name: "Tortilla", quantity: 3, unit_price: 7 }] },
+    { ...base, type: "load", id: "2", request_id: "r", seller_id: "m", lines },
+    { ...base, type: "load", id: "3", seller_id: "m", lines, error: "invalid" },
+    { ...base, type: "load_request", id: "4", lines },
+    { ...base, type: "load_cancel", id: "5", request_id: "4" },
+  ]);
+  assert.deepEqual(r.stock.map((x) => [x.loaded, x.sold, x.quantity]), [[15, 5, 10]]);
+  assert.deepEqual(r.loads.map((x) => x.status), ["cancelled", "approved"]);
+  assert.equal(s.stock![0].quantity, 18);
 });

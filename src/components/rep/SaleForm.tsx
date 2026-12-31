@@ -7,10 +7,8 @@ import { fmtMoney } from "@/lib/format";
 import { clientPrice, round2, saleTotal, type RepClient, type RepSnapshot } from "@/lib/rep";
 import { addOps } from "@/lib/repStore";
 import { confirmDialog, notify } from "@/components/Feedback";
-import Icon from "@/components/Icon";
+import QtyList, { qtyNum as num } from "@/components/rep/QtyList";
 import { BackLink } from "@/components/rep/ClientScreen";
-
-const num = (s: string | undefined) => Math.max(0, Math.round((parseFloat(s ?? "") || 0) * 1000) / 1000);
 
 export default function SaleForm({ client, snapshot }: { client: RepClient; snapshot: RepSnapshot }) {
   const { t, lang } = useI18n();
@@ -20,7 +18,6 @@ export default function SaleForm({ client, snapshot }: { client: RepClient; snap
     try { return JSON.parse(localStorage.getItem(draftKey) ?? "{}"); } catch { return {}; }
   });
   const [paid, setPaid] = useState("");
-  const [search, setSearch] = useState("");
 
   useEffect(() => {
     try { localStorage.setItem(draftKey, JSON.stringify(qty)); } catch {}
@@ -36,11 +33,6 @@ export default function SaleForm({ client, snapshot }: { client: RepClient; snap
     .map((p) => ({ product_id: p.id, name: p.name, quantity: num(qty[p.id]), unit_price: p.price }));
   const total = saleTotal(lines);
   const paidNum = round2(parseFloat(paid));
-  const q = search.trim().toLowerCase();
-  const visible = q ? products.filter((p) => p.name.toLowerCase().includes(q) || (p.name_fr ?? "").toLowerCase().includes(q)) : products;
-
-  const change = (id: string, v: string) => setQty((old) => ({ ...old, [id]: v }));
-  const step = (id: string, d: number) => change(id, String(Math.max(0, num(qty[id]) + d) || ""));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -60,26 +52,7 @@ export default function SaleForm({ client, snapshot }: { client: RepClient; snap
   return (
     <form onSubmit={submit} className="pb-44">
       <BackLink href={`#/c/${client.id}`}>{t("rep_new_sale")} · {client.name}</BackLink>
-      <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="input mb-3 min-h-11" />
-      <ul className="card divide-y divide-border overflow-hidden">
-        {visible.map((p, i) => (
-          <li key={p.id}>
-            {p.category && p.category !== visible[i - 1]?.category && (
-              <h2 className="bg-background px-4 py-1.5 text-sm font-medium text-muted">{p.category}</h2>
-            )}
-            <div className={`flex items-center gap-2 px-4 py-2 ${num(qty[p.id]) ? "bg-primary-container/40" : ""}`}>
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium leading-snug">{p.name}</span>
-                <span className="text-sm text-muted">{fmtMoney(p.price, lang)}{p.unit && ` · ${p.unit}`}</span>
-              </span>
-              <button type="button" onClick={() => step(p.id, -1)} aria-label={`${t("rep_less")} : ${p.name}`} className="icon-btn h-11 w-11 border border-border text-xl">−</button>
-              <input type="number" inputMode="decimal" step="any" min={0} value={qty[p.id] ?? ""} onChange={(e) => change(p.id, e.target.value)}
-                aria-label={`${t("quantity")} : ${p.name}`} placeholder="0" className="input min-h-11 w-16 px-1 text-center!" />
-              <button type="button" onClick={() => step(p.id, 1)} aria-label={`${t("rep_more")} : ${p.name}`} className="icon-btn h-11 w-11 border border-border"><Icon name="add" /></button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <QtyList products={products} qty={qty} onChange={setQty} info={(p) => `${fmtMoney(p.price, lang)}${p.unit ? ` · ${p.unit}` : ""}`} />
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto max-w-xl space-y-2 px-4 py-3">
           <div className="flex items-baseline justify-between">

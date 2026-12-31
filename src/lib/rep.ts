@@ -50,6 +50,31 @@ export interface RepTrip extends Omit<SellerTrip, "seller_id"> {
   } | null;
 }
 
+export interface RepStock {
+  product_id: string;
+  name: string;
+  category: string | null;
+  sort_order: number;
+  loaded: number; // départ de la tournée
+  sold: number;
+  quantity: number; // ce qui reste
+}
+
+export interface RepLoad {
+  id: string;
+  seller_id: string;
+  seller: string;
+  status: "pending" | "approved" | "refused" | "cancelled";
+  created_at: string;
+  lines: { product_id: string; name: string; category: string | null; sort_order: number; asked: number | null; loaded: number | null }[];
+  unsent?: boolean;
+}
+
+export interface LoadLine {
+  product_id: string;
+  quantity: number;
+}
+
 export interface RepSnapshot {
   seller: { id: string; name: string; depot_manager?: boolean };
   category_order: string | null;
@@ -57,8 +82,11 @@ export interface RepSnapshot {
   discounts: { client_id: string; product_id: string; amount: number }[];
   clients: RepClient[];
   moves: RepMove[];
-  // trips, performance : absents tant que la dernière version de migration_vendeurs.sql n'a pas été exécutée.
+  // trips, performance, stock, loads : absents tant que la dernière version de migration_vendeurs.sql n'a pas été exécutée.
   trips?: RepTrip[];
+  stock?: RepStock[];
+  loads?: RepLoad[];
+  load_sellers?: { id: string; name: string }[] | null; // responsable du dépôt seulement
   performance?: { month: string; ca: number; last_date: string | null; tiers: { threshold: number; bonus: number }[] };
 }
 
@@ -68,6 +96,10 @@ export type RepOp = { id: string; client_id: string; made_at: string; error?: st
   | { type: "opening"; amount: number }
   | { type: "payment"; amount: number }
   | { type: "sale"; paid: number; lines: RepLine[] }
+  // client_id vide pour les chargements
+  | { type: "load_request"; lines: LoadLine[] }
+  | { type: "load_cancel" | "load_refuse"; request_id: string }
+  | { type: "load"; request_id?: string; seller_id: string; lines: LoadLine[] }
 );
 
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -109,6 +141,38 @@ export function applyQueue(s: RepSnapshot, queue: RepOp[]): { clients: RepClient
     clients: [...clients.values()].sort((a, b) => a.name.localeCompare(b.name)),
     moves: moves.sort((a, b) => Date.parse(b.made_at) - Date.parse(a.made_at)),
   };
+}
+
+/** Stock et demandes, avec ce qui n'est pas encore envoyé. Un envoi refusé ne compte plus. */
+export function applyLoads(s: RepSnapshot, queue: RepOp[]): { stock: RepStock[]; loads: RepLoad[] } {
+  const stock = new Map((s.stock ?? []).map((x) => [x.product_id, { ...x }]));
+  const loads = (s.loads ?? []).map((l) => ({ ...l }));
+  for (const op of queue) {
+    if (op.error) continue;
+    if (op.type === "sale" || op.type === "load") {
+      for (const l of op.lines) {
+        const x = stock.get(l.product_id);
+        if (!x) continue;
+        x.quantity -= l.quantity;
+        if (op.type === "sale") x.sold += l.quantity;
+        else x.loaded -= l.quantity;
+      }
+    }
+    if (op.type === "load_request") {
+      const byId = new Map(s.products.map((p) => [p.id, p]));
+      loads.unshift({
+        id: op.id, seller_id: s.seller.id, seller: s.seller.name, status: "pending", created_at: op.made_at, unsent: true,
+        lines: op.lines.map((l) => {
+          const p = byId.get(l.product_id);
+          return { product_id: l.product_id, name: p?.name ?? "—", category: p?.category ?? null, sort_order: p?.sort_order ?? 0, asked: l.quantity, loaded: null };
+        }),
+      });
+    } else if (op.type === "load" || op.type === "load_cancel" || op.type === "load_refuse") {
+      const load = loads.find((x) => x.id === op.request_id);
+      if (load) Object.assign(load, { unsent: true, status: op.type === "load" ? "approved" : op.type === "load_cancel" ? "cancelled" : "refused" });
+    }
+  }
+  return { stock: [...stock.values()], loads };
 }
 
 export function totals(moves: Pick<RepMove, "type" | "total" | "paid">[]) {

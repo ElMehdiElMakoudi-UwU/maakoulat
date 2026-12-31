@@ -156,4 +156,59 @@ do $$ begin
 end $$;
 set test.uid = '00000000-0000-0000-0000-00000000000b';
 do $$ begin assert my_role() = 'none', 'vendeur désactivé'; end $$;
+
+-- ---------- Stock et chargements ----------
+-- Mohammed : tournée en cours avec 4 tortillas reçues. Hamza (dépôt) : dernière tournée clôturée, retour 3.
+set test.uid = '00000000-0000-0000-0000-00000000000a';
+update sellers set active = true, depot_manager = true where name = 'Hamza';
+set test.uid = '00000000-0000-0000-0000-00000000000c';
+create function pg_temp.stock(r jsonb) returns numeric language sql as $$ select sum((x->>'quantity')::numeric) from jsonb_array_elements(r->'stock') x $$;
+create function pg_temp.op(p text) returns jsonb language sql as $$ select rep_sync(jsonb_build_array(p::jsonb)) $$;
+do $$ declare r jsonb; begin
+  r := rep_sync();
+  assert pg_temp.stock(r) = 4 and r->'load_sellers' = 'null', 'stock de la voiture';
+  r := pg_temp.op('{"type":"load_request","id":"80000000-0000-0000-0000-000000000001","client_id":"","lines":[{"product_id":"20000000-0000-0000-0000-000000000001","quantity":6}]}');
+  assert r#>>'{results,0,ok}' = 'true' and r#>>'{loads,0,status}' = 'pending' and pg_temp.stock(r) = 4, 'demande : le stock ne bouge pas';
+  -- Mohammed ne peut ni accepter sa demande, ni se charger lui-même, ni toucher au stock de Hamza
+  r := pg_temp.op('{"type":"load","id":"80000000-0000-0000-0000-000000000009","request_id":"80000000-0000-0000-0000-000000000001","seller_id":"10000000-0000-0000-0000-000000000002","lines":[{"product_id":"20000000-0000-0000-0000-000000000001","quantity":6}]}');
+  assert r#>>'{results,0,error}' = 'unauthorized' and pg_temp.stock(r) = 4, 'pas d''auto-validation';
+  begin perform record_load(gen_random_uuid(), '10000000-0000-0000-0000-000000000002', '[]'); assert false; exception when raise_exception then assert sqlerrm = 'unauthorized'; end;
+  begin perform refuse_load('80000000-0000-0000-0000-000000000001'); assert false; exception when raise_exception then assert sqlerrm = 'unauthorized'; end;
+  assert (select count(*) from seller_stock('10000000-0000-0000-0000-000000000001')) = 0, 'stock de Hamza illisible';
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000b';
+do $$ declare r jsonb; o text := '{"type":"load","id":"80000000-0000-0000-0000-000000000002","request_id":"80000000-0000-0000-0000-000000000001","seller_id":"10000000-0000-0000-0000-000000000002","lines":[{"product_id":"20000000-0000-0000-0000-000000000001","quantity":5}]}'; begin
+  r := rep_sync();
+  assert pg_temp.stock(r) = 3 and jsonb_array_length(r->'loads') = 1 and r#>>'{load_sellers,0,name}' = 'Mohammed', 'Hamza voit la demande';
+  r := pg_temp.op(o); r := pg_temp.op(o); -- renvoi : une seule fois
+  assert r#>>'{results,0,ok}' = 'true' and pg_temp.stock(r) = -2, 'sorti du stock du dépôt une seule fois';
+  assert (r#>>'{loads,0,lines,0,asked}')::numeric = 6 and (r#>>'{loads,0,lines,0,loaded}')::numeric = 5, 'quantité ajustée';
+  assert r#>>'{trips,0,closed}' = 'false' and jsonb_array_length(r->'trips') = 22, 'nouvelle tournée ouverte avec le retour';
+  r := pg_temp.op('{"type":"load","id":"80000000-0000-0000-0000-000000000003","seller_id":"10000000-0000-0000-0000-000000000002","lines":[{"product_id":"20000000-0000-0000-0000-000000000001","quantity":2}]}');
+  assert r#>>'{results,0,ok}' = 'true' and pg_temp.stock(r) = -4, 'chargement direct';
+  r := pg_temp.op('{"type":"load","id":"80000000-0000-0000-0000-000000000004","seller_id":"10000000-0000-0000-0000-000000000002","lines":[]}');
+  assert r#>>'{results,0,error}' = 'invalid' and jsonb_array_length(r->'loads') = 2, 'chargement vide refusé, rien d''enregistré';
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000c';
+do $$ declare r jsonb; begin
+  r := rep_sync();
+  assert pg_temp.stock(r) = 11, 'entré dans la voiture : 4 + 5 + 2';
+  r := pg_temp.op('{"type":"load_cancel","id":"80000000-0000-0000-0000-000000000005","request_id":"80000000-0000-0000-0000-000000000001"}');
+  assert r#>>'{results,0,error}' = 'already_decided', 'trop tard pour annuler';
+  r := pg_temp.op('{"type":"sale","id":"80000000-0000-0000-0000-000000000006","client_id":"30000000-0000-0000-0000-000000000002","paid":0,"lines":[{"product_id":"20000000-0000-0000-0000-000000000001","quantity":3,"unit_price":12}]}');
+  assert pg_temp.stock(r) = 8, 'vente déduite du stock';
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000a';
+do $$ declare t uuid := '50000000-0000-0000-0000-000000000002'; c uuid; begin
+  -- Chargement saisi à la main sur la fiche de Mohammed : la colonne reçue ne compte plus, le suivant s'y ajoute
+  insert into seller_trip_columns (trip_id, kind, label) values (t, 'in', 'À la main') returning id into c;
+  insert into seller_trip_cells values (c, '20000000-0000-0000-0000-000000000001', 11);
+  assert (select dep from trip_rows(t)) = 11, 'pas compté deux fois';
+  perform record_load(gen_random_uuid(), '10000000-0000-0000-0000-000000000002', '[{"product_id":"20000000-0000-0000-0000-000000000001","quantity":1}]');
+  assert (select dep from trip_rows(t)) = 12, 'chargement direct du propriétaire';
+  insert into seller_trip_lines (trip_id, product_id, unit_price, in_car, returned) values (t, '20000000-0000-0000-0000-000000000001', 12, 0, 2);
+  perform record_load(gen_random_uuid(), '10000000-0000-0000-0000-000000000002', '[{"product_id":"20000000-0000-0000-0000-000000000001","quantity":1}]');
+  assert (select sales_total from seller_trips where id = t) = 11 * 12, 'CA recalculé';
+  assert (select quantity from seller_stock('10000000-0000-0000-0000-000000000002')) = 2, 'retour compté : c''est lui le stock';
+end $$;
 \echo OK
