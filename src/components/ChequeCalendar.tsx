@@ -5,9 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { fmtMoney } from "@/lib/format";
 import {
-  GCAL_SETTINGS_KEY, IGNORED, labelKey, planSync, type CalendarEvent, type GcalSettings, type SyncPlan,
+  GCAL_SETTINGS_KEY, IGNORED, applyCalendar, labelKey, type CalendarFeed as Feed, type SyncPlan,
 } from "@/lib/chequeCalendar";
-import type { Supplier, SupplierCheque } from "@/lib/types";
+import type { Supplier } from "@/lib/types";
 import Icon from "@/components/Icon";
 import { confirmDialog } from "@/components/Feedback";
 
@@ -15,8 +15,6 @@ const fmtDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 
 const ERRORS = ["not_migrated", "bad_url", "feed_failed"] as const;
 type ErrorCode = (typeof ERRORS)[number] | "other";
 const errorCode = (e: unknown): ErrorCode => ERRORS.find((c) => c === e) ?? "other";
-
-type Feed = { settings: GcalSettings; events: CalendarEvent[] };
 
 /** Synchronise les chèques fournisseurs avec Google Agenda, à l'ouverture de la page. */
 export default function ChequeCalendar({ suppliers, todayStr, onSynced, onOrphans }: {
@@ -38,17 +36,7 @@ export default function ChequeCalendar({ suppliers, todayStr, onSynced, onOrphan
 
   /** Applique l'agenda aux chèques enregistrés */
   const apply = useCallback(async (f: Feed) => {
-    const { data, error: readError } = await supabase.from("supplier_cheques").select("*");
-    if (readError) throw readError;
-    const p = planSync(f.events, data as SupplierCheque[], f.settings, new Set(suppliers.map((s) => s.id)), todayStr);
-    const results = await Promise.all([
-      ...p.updates.map((u) => supabase.from("supplier_cheques").update(u.patch).eq("id", u.id)),
-      ...(p.inserts.length
-        ? [supabase.from("supplier_cheques").upsert(p.inserts, { onConflict: "gcal_key", ignoreDuplicates: true })]
-        : []),
-    ]);
-    const failed = results.find((r) => r.error);
-    if (failed) throw failed.error;
+    const p = await applyCalendar(supabase, f, suppliers, todayStr);
     setFeed(f);
     setPlan(p);
     onOrphans(new Set(p.orphans));
