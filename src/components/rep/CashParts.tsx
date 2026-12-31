@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { fmtMoney } from "@/lib/format";
-import { handoverGap, moveDate, round2, type BankDeposit, type CashSeller, type Handover } from "@/lib/rep";
+import { handoverGap, moveDate, round2, type BankDeposit, type CashSeller, type Handover, type SellerExpense } from "@/lib/rep";
 
 const dayLabel = (d: string, lang: string) => new Date(`${d}T00:00:00`).toLocaleDateString(lang === "ar" ? "ar-MA" : "fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
@@ -20,7 +20,7 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: stri
 }
 
 /** Caisse d'un vendeur : en main, détail de la tournée, écarts des tournées clôturées. */
-export function SellerCash({ s, pending = 0 }: { s: CashSeller; pending?: number }) {
+export function SellerCash({ s, pending = 0, spent = 0 }: { s: CashSeller; pending?: number; spent?: number }) {
   const { t, lang } = useI18n();
   const [trip, ...older] = s.trips;
   const past = (trip?.closed ? s.trips : older).filter((x) => x.closed);
@@ -31,6 +31,7 @@ export function SellerCash({ s, pending = 0 }: { s: CashSeller; pending?: number
       <div className="text-3xl font-medium">{fmtMoney(trip?.balance ?? 0, lang)}</div>
       {(trip?.balance ?? 0) < 0 && <p className="text-sm text-muted">{t("cash_negative")}</p>}
       {pending > 0 && <p className="text-sm text-muted">{t("cash_incl_pending").replace("{amount}", fmtMoney(pending, lang))}</p>}
+      {spent > 0 && <p className="text-sm text-muted">{t("cash_spent_pending").replace("{amount}", fmtMoney(spent, lang))}</p>}
       {trip ? (
         <dl className="mt-3 space-y-1 text-sm">
           <div className="text-muted">{t("rep_trip_of").replace("{date}", dayLabel(trip.trip_date, lang))}</div>
@@ -131,6 +132,23 @@ export function DepositItem({ d, children }: { d: BankDeposit; children?: React.
       {(d.cancelled || d.unsent) && <div className="text-sm text-muted">{t(d.cancelled ? "load_cancelled" : "rep_pending")}</div>}
       <dl className="mt-1 space-y-1 text-sm">{d.parts.map((p) => <Row key={p.seller_id} label={p.seller} value={fmtMoney(p.amount, lang)} />)}</dl>
       {children && <div className="mt-3">{children}</div>}
+    </li>
+  );
+}
+
+export function ExpenseItem({ e, children }: { e: SellerExpense; children?: React.ReactNode }) {
+  const { t, lang } = useI18n();
+  return (
+    <li className="px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <bdi className="min-w-0 font-medium">{e.label}</bdi>
+        <span className={`shrink-0 font-medium ${e.status === "refused" || e.status === "cancelled" ? "line-through" : ""}`}>{fmtMoney(e.amount, lang)}</span>
+      </div>
+      <div className="flex justify-between gap-3 text-sm text-muted">
+        <span><bdi>{e.seller}</bdi> · <bdi>{dayLabel(e.day, lang)}</bdi>{e.unsent && ` · ${t("rep_pending")}`}</span>
+        <span>{t(`expense_${e.status}`)}</span>
+      </div>
+      {children && <div className="mt-3 flex flex-wrap gap-2">{children}</div>}
     </li>
   );
 }

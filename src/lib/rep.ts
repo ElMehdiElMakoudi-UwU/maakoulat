@@ -110,11 +110,23 @@ export interface BankDeposit {
   unsent?: boolean;
 }
 
+export interface SellerExpense {
+  id: string;
+  seller_id: string;
+  seller: string;
+  status: "pending" | "approved" | "refused" | "cancelled";
+  day: string;
+  label: string;
+  amount: number;
+  unsent?: boolean;
+}
+
 /** Réponse de cash_state() : le sien pour un vendeur, tout pour le responsable du dépôt et le propriétaire. */
 export interface CashState {
   sellers: CashSeller[];
   handovers: Handover[];
   deposits: BankDeposit[];
+  expenses: SellerExpense[];
 }
 
 export interface LoadLine {
@@ -149,7 +161,8 @@ export type RepOp = { id: string; client_id: string; made_at: string; error?: st
   | { type: "load_cancel" | "load_refuse"; request_id: string }
   | { type: "load"; request_id?: string; seller_id: string; lines: LoadLine[] }
   | { type: "cash_handover"; cash: number; cheques: number }
-  | { type: "cash_cancel"; request_id: string }
+  | { type: "cash_cancel"; request_id: string } // remise ou dépense
+  | { type: "cash_expense"; day: string; label: string; amount: number }
   | { type: "cash_confirm"; request_id: string; cash: number; cheques: number }
   | { type: "cash_deposit"; day: string; parts: { seller_id: string; amount: number }[] }
 );
@@ -248,7 +261,11 @@ export function applyCash(s: RepSnapshot, queue: RepOp[]): CashState | null {
     else if (op.type === "payment") move(s.seller.id, "collected", op.amount);
     else if (op.type === "cash_handover")
       st.handovers.unshift({ id: op.id, seller_id: s.seller.id, seller: s.seller.name, status: "pending", cash: op.cash, cheques: op.cheques, got_cash: null, got_cheques: null, receiver: null, created_at: op.made_at, unsent: true });
+    else if (op.type === "cash_expense")
+      st.expenses.unshift({ id: op.id, seller_id: s.seller.id, seller: s.seller.name, status: "pending", day: op.day, label: op.label, amount: op.amount, unsent: true });
     else if (op.type === "cash_cancel" || op.type === "cash_confirm") {
+      const expense = st.expenses.find((x) => x.id === op.request_id);
+      if (expense) Object.assign(expense, { status: "cancelled", unsent: true });
       const h = st.handovers.find((x) => x.id === op.request_id);
       if (!h) continue;
       h.unsent = true;

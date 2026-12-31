@@ -107,7 +107,7 @@ test("caisse hors ligne : encaissé, remise confirmée avec écart, versement de
   const s: RepSnapshot = { ...snap, seller: { id: "h", name: "Hamza" }, cash: {
     sellers: [{ id: "h", name: "Hamza", depot_manager: true, held: 0, trips: [{ ...trip }] }, { id: "m", name: "Mohammed", depot_manager: false, held: 100, trips: [{ ...trip }] }],
     handovers: [{ id: "r", seller_id: "m", seller: "Mohammed", status: "pending", cash: 700, cheques: 200, got_cash: null, got_cheques: null, receiver: null, created_at: at }],
-    deposits: [],
+    deposits: [], expenses: [],
   } };
   const base = { client_id: "", made_at: at };
   const st = applyCash(s, [
@@ -115,7 +115,11 @@ test("caisse hors ligne : encaissé, remise confirmée avec écart, versement de
     { ...base, type: "cash_confirm", id: "2", request_id: "r", cash: 650, cheques: 200 },
     { ...base, type: "cash_deposit", id: "3", day: "2026-12-31", parts: [{ seller_id: "h", amount: 300 }, { seller_id: "m", amount: 750 }] },
     { ...base, type: "cash_deposit", id: "4", day: "2026-12-31", parts: [{ seller_id: "h", amount: 1 }], error: "invalid" },
+    { ...base, type: "cash_expense", id: "5", day: "2026-12-31", label: "Gasoil", amount: 200 },
+    { ...base, type: "cash_expense", id: "6", day: "2026-12-31", label: "Repas", amount: 40 },
+    { ...base, type: "cash_cancel", id: "7", request_id: "6" },
   ])!;
+  assert.deepEqual(st.expenses.map((x) => x.status), ["cancelled", "pending"]); // et rien de soustrait ci-dessous
   assert.deepEqual(st.sellers.map((x) => [x.trips[0].balance, x.held]), [[750, 0], [150, 0]]);
   assert.equal(handoverGap(st.handovers[0]), -50);
   assert.equal(st.deposits.length, 1);

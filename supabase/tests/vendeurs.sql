@@ -252,5 +252,38 @@ do $$ declare t uuid := '50000000-0000-0000-0000-000000000002'; begin
   perform cancel_cash('90000000-0000-0000-0000-000000000006');
   assert (select count(*) from seller_trip_cash where source_id is not null) = 0, 'versement annulé';
 end $$;
+
+-- Dépenses : soustraites après validation du propriétaire seulement
+set test.uid = '00000000-0000-0000-0000-00000000000c';
+do $$ declare r jsonb; begin
+  r := pg_temp.op('{"type":"cash_expense","id":"91000000-0000-0000-0000-000000000001","client_id":"","day":"2026-12-31","label":"Gasoil","amount":200}');
+  r := pg_temp.op('{"type":"cash_expense","id":"91000000-0000-0000-0000-000000000002","client_id":"","day":"2026-12-31","label":"Repas","amount":40}');
+  assert jsonb_array_length(r#>'{cash,expenses}') = 2 and (pg_temp.cash(r, 'Mohammed')#>>'{trips,0,balance}')::numeric = 995, 'pas encore soustraite';
+  begin perform decide_expense('91000000-0000-0000-0000-000000000001', true); assert false; exception when raise_exception then assert sqlerrm = 'unauthorized'; end;
+  r := pg_temp.op('{"type":"cash_expense","id":"91000000-0000-0000-0000-000000000003","client_id":"","day":"2026-12-31","label":" ","amount":40}');
+  assert r#>>'{results,0,error}' = 'invalid', 'motif obligatoire';
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  begin perform decide_expense('91000000-0000-0000-0000-000000000001', true); assert false, 'Hamza valide'; exception when raise_exception then assert sqlerrm = 'unauthorized'; end;
+  assert rep_sync()#>'{cash,expenses}' = '[]', 'Hamza ne voit que ses dépenses';
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000a';
+do $$ declare m uuid := '10000000-0000-0000-0000-000000000002'; begin
+  perform decide_expense('91000000-0000-0000-0000-000000000001', true);
+  perform decide_expense('91000000-0000-0000-0000-000000000002', false);
+  assert (select balance from seller_cash(m) limit 1) = 795, 'validée : soustraite ; refusée : non';
+  begin perform decide_expense('91000000-0000-0000-0000-000000000001', true); assert false; exception when raise_exception then assert sqlerrm = 'already_decided'; end;
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000c';
+do $$ declare r jsonb; begin
+  r := pg_temp.op('{"type":"cash_cancel","id":"91000000-0000-0000-0000-000000000004","request_id":"91000000-0000-0000-0000-000000000001"}');
+  assert r#>>'{results,0,error}' = 'already_decided' and (pg_temp.cash(r, 'Mohammed')#>>'{trips,0,balance}')::numeric = 795, 'trop tard pour annuler';
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000a';
+do $$ begin
+  perform cancel_cash('91000000-0000-0000-0000-000000000001');
+  assert (select balance from seller_cash('10000000-0000-0000-0000-000000000002') limit 1) = 995, 'annulée par le propriétaire';
+end $$;
 set test.uid = '00000000-0000-0000-0000-00000000000d'; select pg_temp.assert_no_access();
 \echo OK

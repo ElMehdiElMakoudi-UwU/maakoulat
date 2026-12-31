@@ -15,6 +15,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import ClientScreen, { BackLink, NewClient } from "@/components/rep/ClientScreen";
 import CashScreen from "@/components/rep/CashScreen";
 import DayScreen from "@/components/rep/DayScreen";
+import ExpensesScreen from "@/components/rep/ExpensesScreen";
 import GoalsScreen from "@/components/rep/GoalsScreen";
 import Receipt from "@/components/rep/Receipt";
 import SaleForm from "@/components/rep/SaleForm";
@@ -68,10 +69,11 @@ export default function RepApp() {
   else if (screen === "stock") body = <StockScreen key={id} snapshot={store.snapshot} queue={store.queue} id={id} />;
   else if (screen === "tournees") body = <TripsScreen key={id} snapshot={store.snapshot} id={id} />;
   else if (screen === "caisse") body = <CashScreen snapshot={store.snapshot} queue={store.queue} />;
+  else if (screen === "depenses") body = <ExpensesScreen snapshot={store.snapshot} queue={store.queue} />;
   else if (screen === "objectifs") body = <GoalsScreen perf={store.snapshot.performance} />;
   else body = <Clients clients={view.clients} />;
 
-  const tab = screen === "caisse" ? "#/jour" : ["jour", "stock", "tournees", "objectifs", "compte"].includes(screen) ? `#/${screen}` : "#/";
+  const tab = screen === "caisse" || screen === "depenses" ? "#/jour" : ["jour", "stock", "tournees", "objectifs", "compte"].includes(screen) ? `#/${screen}` : "#/";
   const form = sub === "vente" || (screen === "stock" && !!id); // un bouton occupe déjà le bas de l'écran
   // Demandes auxquelles le responsable du dépôt doit répondre
   const manager = store.snapshot?.seller.depot_manager ? store.snapshot : null;

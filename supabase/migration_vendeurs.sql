@@ -318,7 +318,21 @@ create table if not exists cash_deposit_parts (
   amount     numeric(12,2) not null check (amount > 0),
   primary key (deposit_id, seller_id)
 );
--- Remise ou versement à l'origine de la ligne : elle ne se corrige qu'en annulant celui-ci.
+-- Dépenses payées par le vendeur sur son encaisse. Seul le propriétaire valide ; avant, rien n'est soustrait.
+create table if not exists seller_expenses (
+  id         uuid primary key,
+  seller_id  uuid not null references sellers(id) on delete restrict,
+  trip_id    uuid references seller_trips(id) on delete set null,
+  status     text not null default 'pending' check (status in ('pending','approved','refused','cancelled')),
+  day        date not null,
+  label      text not null check (trim(label) <> ''),
+  amount     numeric(12,2) not null check (amount > 0),
+  created_at timestamptz not null default now(),
+  decided_at timestamptz,
+  decided_by uuid
+);
+create index if not exists idx_seller_expenses_seller on seller_expenses(seller_id, created_at);
+-- Remise, versement ou dépense à l'origine de la ligne : elle ne se corrige qu'en annulant celui-ci.
 alter table seller_trip_cash add column if not exists source_id uuid;
 create index if not exists idx_trip_cash_source on seller_trip_cash(source_id);
 
@@ -373,6 +387,11 @@ language sql stable set search_path = public as $$
         order by h.created_at desc), '[]')
       from cash_handovers h join who w on w.id = h.seller_id left join sellers r on r.id = h.receiver_id
       where h.status = 'pending' or h.created_at > now() - interval '60 days'),
+    -- Chaque vendeur voit ses dépenses ; le propriétaire, toutes.
+    'expenses', (select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'seller', s.name, 'status', e.status, 'day', e.day,
+        'label', e.label, 'amount', e.amount, 'seller_id', e.seller_id) order by e.day desc, e.created_at desc), '[]')
+      from seller_expenses e join sellers s on s.id = e.seller_id
+      where (p_seller is null or e.seller_id = p_seller) and (e.status = 'pending' or e.created_at > now() - interval '60 days')),
     'deposits', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'day', x.day, 'cancelled', x.cancelled_at is not null,
         'parts', (select jsonb_agg(jsonb_build_object('seller_id', p.seller_id, 'seller', s.name, 'amount', p.amount) order by s.depot_manager desc, s.sort_order)
           from cash_deposit_parts p join sellers s on s.id = p.seller_id where p.deposit_id = x.id)) order by x.day desc, x.created_at desc), '[]')
@@ -402,13 +421,35 @@ begin
   perform trip_cash_total(h.trip_id);
 end $$;
 
--- Erreur de saisie : le propriétaire annule une remise confirmée ou un versement.
+-- Valide (la dépense devient une ligne de la tournée) ou refuse. Propriétaire uniquement.
+create or replace function decide_expense(p_id uuid, p_ok boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  e seller_expenses;
+  v_trip uuid;
+begin
+  if not is_owner() then raise exception 'unauthorized'; end if;
+  update seller_expenses set status = case when p_ok then 'approved' else 'refused' end, decided_at = now(), decided_by = auth.uid()
+    where id = p_id and status = 'pending' returning * into e;
+  if e.id is null then raise exception 'already_decided'; end if;
+  if p_ok then
+    -- Tournée clôturée entre-temps : sa fiche ne bouge plus, la dépense va sur la dernière.
+    select id into v_trip from seller_trips where seller_id = e.seller_id order by (id = e.trip_id and not closed) desc nulls last, trip_date desc limit 1;
+    if v_trip is null then raise exception 'no_trip'; end if;
+    insert into seller_trip_cash (trip_id, kind, label, amount, source_id)
+      values (v_trip, 'expense', e.label || to_char(e.day, ' DD/MM'), e.amount, e.id);
+    perform trip_cash_total(v_trip);
+  end if;
+end $$;
+
+-- Erreur de saisie : le propriétaire annule une remise confirmée, un versement ou une dépense validée.
 create or replace function cancel_cash(p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_trip uuid;
 begin
   if not is_owner() then raise exception 'unauthorized'; end if;
   update cash_handovers set status = 'cancelled' where id = p_id;
+  update seller_expenses set status = 'cancelled' where id = p_id;
   update cash_deposits set cancelled_at = coalesce(cancelled_at, now()) where id = p_id;
   for v_trip in select distinct trip_id from seller_trip_cash where source_id = p_id loop
     delete from seller_trip_cash where source_id = p_id and trip_id = v_trip;
@@ -469,7 +510,17 @@ begin
           when 'cash_cancel' then
             update cash_handovers set status = 'cancelled', decided_at = now(), decided_by = auth.uid()
               where id = (op->>'request_id')::uuid and seller_id = me.id and (status = 'pending' or (status = 'cancelled' and decided_by = auth.uid()));
+            if not found then
+              update seller_expenses set status = 'cancelled', decided_at = now(), decided_by = auth.uid()
+                where id = (op->>'request_id')::uuid and seller_id = me.id and (status = 'pending' or (status = 'cancelled' and decided_by = auth.uid()));
+            end if;
             if not found then raise exception 'already_decided'; end if;
+          when 'cash_expense' then
+            select id into v_trip from seller_trips where seller_id = me.id order by trip_date desc limit 1;
+            if v_trip is null then raise exception 'no_trip'; end if;
+            insert into seller_expenses (id, seller_id, trip_id, day, label, amount, created_at)
+              values (v_id, me.id, v_trip, least((op->>'day')::date, (now() at time zone 'Africa/Casablanca')::date), trim(op->>'label'), (op->>'amount')::numeric, v_at)
+              on conflict (id) do nothing;
           when 'cash_confirm' then perform confirm_handover((op->>'request_id')::uuid, (op->>'cash')::numeric, (op->>'cheques')::numeric);
           when 'cash_deposit' then
             if not me.depot_manager then raise exception 'unauthorized'; end if;
@@ -704,7 +755,7 @@ begin
   foreach f in array array['is_owner()', 'my_seller_id()', 'my_role()', 'list_accounts()', 'set_account_access(uuid, text)',
                            'rep_sync(jsonb)', 'rep_gap(uuid, date, date)', 'can_load()', 'record_load(uuid, uuid, jsonb)', 'refuse_load(uuid)',
                            'trip_rows(uuid)', 'seller_stock(uuid)', 'open_trip(sellers)', 'trip_since(seller_trips)', 'trip_cash_total(uuid)',
-                           'seller_cash(uuid)', 'cash_state(uuid)', 'confirm_handover(uuid, numeric, numeric)', 'cancel_cash(uuid)'] loop
+                           'seller_cash(uuid)', 'cash_state(uuid)', 'confirm_handover(uuid, numeric, numeric)', 'cancel_cash(uuid)', 'decide_expense(uuid, boolean)'] loop
     execute format('revoke all on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;

@@ -29,14 +29,17 @@ export default function CashScreen({ snapshot, queue }: { snapshot: RepSnapshot;
   return (
     <>
       <BackLink href="#/jour">{t("cash_title")}</BackLink>
-      <SellerCash s={me} pending={waiting(me.id)} />
+      <SellerCash s={me} pending={waiting(me.id)} spent={cash.expenses.filter((x) => x.status === "pending").reduce((s, x) => s + x.amount, 0)} />
       {form ? (me.depot_manager
         ? <DepositForm sellers={cash.sellers} onCancel={() => setForm(false)} onSubmit={(day, parts) => send({ type: "cash_deposit", client_id: "", day, parts }, "cash_deposit_saved")} />
         : <HandoverForm onCancel={() => setForm(false)} onSubmit={(c, q) => send({ type: "cash_handover", client_id: "", cash: c, cheques: q }, "cash_handover_saved")} />
       ) : (
-        <button onClick={() => setForm(true)} className="btn btn-primary mb-4 min-h-12 w-full">
-          <Icon name={me.depot_manager ? "account_balance" : "payments"} /> {t(me.depot_manager ? "cash_deposit" : "cash_hand_over")}
-        </button>
+        <div className="mb-4 grid gap-2">
+          <button onClick={() => setForm(true)} className="btn btn-primary min-h-12">
+            <Icon name={me.depot_manager ? "account_balance" : "payments"} /> {t(me.depot_manager ? "cash_deposit" : "cash_hand_over")}
+          </button>
+          <a href="#/depenses" className="btn btn-tonal min-h-12"><Icon name="receipt_long" /> {t("expense_title")}</a>
+        </div>
       )}
       <CashList title={t("cash_to_confirm")}>
         {pending.map((h) => me.depot_manager ? (
