@@ -211,4 +211,46 @@ do $$ declare t uuid := '50000000-0000-0000-0000-000000000002'; c uuid; begin
   assert (select sales_total from seller_trips where id = t) = 11 * 12, 'CA recalculé';
   assert (select quantity from seller_stock('10000000-0000-0000-0000-000000000002')) = 2, 'retour compté : c''est lui le stock';
 end $$;
+
+-- ---------- Caisse ----------
+-- Mohammed a une tournée en cours et encaisse 1000 ; dépense de 5 déjà sur sa fiche.
+set test.uid = '00000000-0000-0000-0000-00000000000c';
+create function pg_temp.cash(r jsonb, who text) returns jsonb language sql as $$ select x from jsonb_array_elements(r#>'{cash,sellers}') x where x->>'name' = who $$;
+do $$ declare r jsonb; begin
+  r := pg_temp.op('{"type":"payment","id":"90000000-0000-0000-0000-000000000001","client_id":"30000000-0000-0000-0000-000000000002","amount":1000}');
+  assert (pg_temp.cash(r, 'Mohammed')#>>'{trips,0,balance}')::numeric = 995, 'en main = encaissé - dépenses';
+  assert jsonb_array_length(r#>'{cash,sellers}') = 1, 'Mohammed ne voit pas la caisse de Hamza';
+  r := pg_temp.op('{"type":"cash_handover","id":"90000000-0000-0000-0000-000000000002","client_id":"","cash":700,"cheques":200}');
+  assert r#>>'{results,0,ok}' = 'true' and r#>>'{cash,handovers,0,status}' = 'pending' and (pg_temp.cash(r, 'Mohammed')#>>'{trips,0,balance}')::numeric = 995, 'déclaré, pas encore compté';
+  r := pg_temp.op('{"type":"cash_confirm","id":"90000000-0000-0000-0000-000000000003","request_id":"90000000-0000-0000-0000-000000000002","cash":700,"cheques":200}');
+  assert r#>>'{results,0,error}' = 'unauthorized', 'il ne confirme pas sa propre remise';
+  r := pg_temp.op('{"type":"cash_deposit","id":"90000000-0000-0000-0000-000000000004","day":"2026-12-31","parts":[{"seller_id":"10000000-0000-0000-0000-000000000002","amount":10}]}');
+  assert r#>>'{results,0,error}' = 'unauthorized', 'versement réservé au responsable du dépôt';
+  begin perform cancel_cash('90000000-0000-0000-0000-000000000002'); assert false; exception when raise_exception then assert sqlerrm = 'unauthorized'; end;
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000b';
+do $$ declare r jsonb; o text; i int; begin
+  o := '{"type":"cash_confirm","id":"90000000-0000-0000-0000-000000000005","request_id":"90000000-0000-0000-0000-000000000002","cash":650,"cheques":200}';
+  r := pg_temp.op(o); r := pg_temp.op(o); -- renvoi : une seule fois
+  assert r#>>'{results,0,ok}' = 'true' and (pg_temp.cash(r, 'Mohammed')#>>'{trips,0,balance}')::numeric = 145, 'écart de 50 : reste à la charge de Mohammed';
+  assert (pg_temp.cash(r, 'Mohammed')->>'held')::numeric = 650 and r#>>'{cash,handovers,0,receiver}' = 'Hamza', 'espèces chez Hamza';
+  -- Hamza verse son argent et celui de Mohammed ensemble
+  i := (pg_temp.cash(r, 'Hamza')#>>'{trips,0,balance}')::numeric;
+  o := '{"type":"cash_deposit","id":"90000000-0000-0000-0000-000000000006","day":"2026-12-31","parts":[{"seller_id":"10000000-0000-0000-0000-000000000001","amount":300},{"seller_id":"10000000-0000-0000-0000-000000000002","amount":600}]}';
+  r := pg_temp.op(o); r := pg_temp.op(o);
+  assert (pg_temp.cash(r, 'Hamza')#>>'{trips,0,handed}')::numeric = 300 and (pg_temp.cash(r, 'Mohammed')->>'held')::numeric = 50, 'deux montants, 50 encore chez Hamza';
+  assert jsonb_array_length(r#>'{cash,deposits}') = 1 and jsonb_array_length(r#>'{cash,deposits,0,parts}') = 2, 'un seul versement';
+  r := pg_temp.op('{"type":"cash_deposit","id":"90000000-0000-0000-0000-000000000007","day":"2026-12-31","parts":[]}');
+  assert r#>>'{results,0,error}' = 'invalid', 'versement vide';
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000a';
+do $$ declare t uuid := '50000000-0000-0000-0000-000000000002'; begin
+  assert jsonb_array_length(cash_state()->'sellers') = 2, 'le propriétaire voit tout';
+  assert (select cash_total from seller_trips where id = t) = 5 + 650 + 200, 'fiche de Mohammed à jour';
+  perform cancel_cash('90000000-0000-0000-0000-000000000002');
+  assert (select cash_total from seller_trips where id = t) = 5 and (select balance from seller_cash('10000000-0000-0000-0000-000000000002') limit 1) = 995, 'annulation : ligne retirée';
+  perform cancel_cash('90000000-0000-0000-0000-000000000006');
+  assert (select count(*) from seller_trip_cash where source_id is not null) = 0, 'versement annulé';
+end $$;
+set test.uid = '00000000-0000-0000-0000-00000000000d'; select pg_temp.assert_no_access();
 \echo OK

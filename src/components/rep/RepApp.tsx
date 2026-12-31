@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/lib/i18n";
 import { COMPANY } from "@/lib/company";
 import { fmtMoney } from "@/lib/format";
-import { applyLoads, applyQueue, matchClient, moveDate, type RepClient } from "@/lib/rep";
+import { applyCash, applyLoads, applyQueue, matchClient, moveDate, type RepClient } from "@/lib/rep";
 import { installOffline, signOut, startSync, sync, useRepStore, type RepState } from "@/lib/repStore";
 import Feedback, { notify } from "@/components/Feedback";
 import Icon, { type IconName } from "@/components/Icon";
@@ -13,6 +13,7 @@ import LangToggle from "@/components/LangToggle";
 import Loading from "@/components/Loading";
 import ThemeToggle from "@/components/ThemeToggle";
 import ClientScreen, { BackLink, NewClient } from "@/components/rep/ClientScreen";
+import CashScreen from "@/components/rep/CashScreen";
 import DayScreen from "@/components/rep/DayScreen";
 import GoalsScreen from "@/components/rep/GoalsScreen";
 import Receipt from "@/components/rep/Receipt";
@@ -63,16 +64,22 @@ export default function RepApp() {
   else if (sale && buyer) body = <Receipt key={sale.id} sale={sale} client={buyer} seller={store.snapshot.seller.name} />;
   else if (screen === "vente") body = <PickClient clients={view.clients} />;
   else if (screen === "nouveau") body = <NewClient />;
-  else if (screen === "jour") body = <DayScreen moves={view.moves} clients={view.clients} queue={store.queue} />;
+  else if (screen === "jour") body = <DayScreen moves={view.moves} clients={view.clients} queue={store.queue} cash={applyCash(store.snapshot, store.queue)?.sellers.find((s) => s.id === store.snapshot!.seller.id)?.trips[0]?.balance} />;
   else if (screen === "stock") body = <StockScreen key={id} snapshot={store.snapshot} queue={store.queue} id={id} />;
   else if (screen === "tournees") body = <TripsScreen key={id} snapshot={store.snapshot} id={id} />;
+  else if (screen === "caisse") body = <CashScreen snapshot={store.snapshot} queue={store.queue} />;
   else if (screen === "objectifs") body = <GoalsScreen perf={store.snapshot.performance} />;
   else body = <Clients clients={view.clients} />;
 
-  const tab = ["jour", "stock", "tournees", "objectifs", "compte"].includes(screen) ? `#/${screen}` : "#/";
+  const tab = screen === "caisse" ? "#/jour" : ["jour", "stock", "tournees", "objectifs", "compte"].includes(screen) ? `#/${screen}` : "#/";
   const form = sub === "vente" || (screen === "stock" && !!id); // un bouton occupe déjà le bas de l'écran
   // Demandes auxquelles le responsable du dépôt doit répondre
-  const waiting = store.snapshot?.seller.depot_manager ? applyLoads(store.snapshot, store.queue).loads.filter((l) => l.status === "pending").length : 0;
+  const manager = store.snapshot?.seller.depot_manager ? store.snapshot : null;
+  const isPending = (x: { status: string }) => x.status === "pending";
+  const waiting: Record<string, number> = manager ? {
+    "#/stock": applyLoads(manager, store.queue).loads.filter(isPending).length,
+    "#/jour": applyCash(manager, store.queue)?.handovers.filter(isPending).length ?? 0,
+  } : {};
   return (
     <div className="mx-auto min-h-screen max-w-xl pb-24">
       <header className="sticky top-0 z-20 flex items-center gap-2 bg-background px-4 py-2">
@@ -101,8 +108,8 @@ export default function RepApp() {
                 className={`flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium ${tab === x.href ? "" : "text-muted"}`}>
                 <span className={`relative flex h-8 w-16 items-center justify-center rounded-full text-xl ${tab === x.href ? "bg-primary-container text-on-primary-container" : ""}`}>
                   <Icon name={x.icon} />
-                  {x.href === "#/stock" && waiting > 0 && (
-                    <span className="absolute end-2 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs text-primary-fg" aria-label={`${waiting} ${t("load_waiting")}`}>{waiting}</span>
+                  {waiting[x.href] > 0 && (
+                    <span className="absolute end-2 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-xs text-primary-fg" aria-label={`${waiting[x.href]} ${t("load_waiting")}`}>{waiting[x.href]}</span>
                   )}
                 </span>
                 {t(x.key)}
